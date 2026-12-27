@@ -1,0 +1,24 @@
+{
+  "kind": "synthetic",
+  "dataset_id": "teaching-demo-v1",
+  "annotation_protocol": "智历原创模拟示例。0 无关，1 略相关，2 相关，3 高度相关。标签仅用于程序验证。",
+  "as_of": "2026-07",
+  "dictionary": {"Java":["JDK"],"Python":["Python3"],"JavaScript":["JS"],"MySQL":["mysql"],"Vue":["Vue.js","Vue3"],"SQL":[],"pandas":[],"Spring Boot":["SpringBoot"]},
+  "resumes": {
+    "R01":{"skills":["JDK","SpringBoot","MySQL"],"projects":[{"description":"使用事务和数据库索引实现订单接口，处理重复提交。"}],"education":{"degree":"本科","major":"软件工程"},"experiences":[{"type":"intern","from":"2026-01","to":"2026-06"}],"freshGraduate":true},
+    "R02":{"skills":["Python3","pandas","SQL"],"projects":[{"description":"清洗交易数据，按周汇总留存率，校验统计口径。"}],"education":{"degree":"本科","major":"统计学"}},
+    "R03":{"skills":["JS","Vue3"],"projects":[{"description":"用响应式组件搭建管理端，适配移动端并优化表单。"}],"education":{"degree":"专科","major":"计算机"}}
+  },
+  "jobs": [
+    {"id":"1","title":"Java 后端","skills":["Java","Spring Boot"],"bonus":["MySQL"],"description":"负责订单接口开发和关系数据库事务处理。","degree":"本科","majors":["计算机类"]},
+    {"id":"2","title":"数据分析","skills":["SQL","Python"],"bonus":["pandas"],"description":"负责留存分析和数据质量检查。","degree":"本科","majors":["统计学"]},
+    {"id":"3","title":"前端开发","skills":["JavaScript","Vue"],"description":"参与管理后台和表单组件开发。","degree":"专科"},
+    {"id":"4","title":"数据服务开发","skills":["Python","MySQL"],"bonus":["Java"],"description":"参与数据接入接口开发和统计任务维护。","experienceMonths":6,"acceptsInternship":true},
+    {"id":"5","title":"全栈应用","skills":["Java","JavaScript"],"bonus":["Vue"],"description":"负责后台页面和业务接口的联调。","experienceMonths":12}
+  ],
+  "labels": {
+    "R01":{"1":3,"2":0,"3":0,"4":1,"5":2},
+    "R02":{"1":0,"2":3,"3":0,"4":2,"5":0},
+    "R03":{"1":0,"2":0,"3":3,"4":0,"5":2}
+  }
+}

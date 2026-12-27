@@ -1,0 +1,12 @@
+# 运行期离线。下载权重和构建镜像仍需要事先完成。
+services:
+  ai-service:
+    networks: !override [ai]
+    environment:
+      AGENT_MODE: real
+      LLM_BASE_URL: ""
+      LLM_API_KEY: ""
+      LLM_MODEL: ""
+      EMBEDDING_BASE_URL: ""
+      EMBEDDING_API_KEY: ""
+      EMBEDDING_MODEL: ""

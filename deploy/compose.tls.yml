@@ -1,0 +1,17 @@
+# 与根 compose 叠加，替换而非追加明文端口。
+services:
+  frontend:
+    ports: !override
+      - "127.0.0.1:${WEB_TLS_PORT:-8443}:443"
+    volumes:
+      - ./deploy/nginx/listen-tls.inc:/etc/nginx/smart-resume-listen.inc:ro
+    secrets:
+      - source: tls_cert
+        target: fullchain.pem
+      - source: tls_key
+        target: privkey.pem
+secrets:
+  tls_cert:
+    file: ${TLS_CERT_FILE:?指定 PEM 格式完整证书链路径}
+  tls_key:
+    file: ${TLS_KEY_FILE:?指定 PEM 格式私钥路径}

@@ -1,0 +1,146 @@
+{
+  "release": "1.0.0",
+  "scope": "Windows 本机的开发、隔离 Compose、同版单机包，所有简历与演示岗位为合成数据。只摘录通过断言的结果和外部可见轨迹，不含用户内容。",
+  "period_local": "2026-12-27 至 2026-12-28 UTC+8",
+  "counts": {
+    "web": 36,
+    "business": 24,
+    "ai": 68,
+    "launcher": 10
+  },
+  "browsers": {
+    "chrome": {
+      "version": "159.0.8154.113",
+      "viewportChecks": 145,
+      "errors": 0
+    },
+    "firefox": {
+      "version": "146.0.1",
+      "viewportChecks": 145,
+      "errors": 0
+    },
+    "webkit": {
+      "version": "26.0",
+      "viewportChecks": 145,
+      "errors": 0
+    }
+  },
+  "pageStates": [
+    "not-found",
+    "status",
+    "login",
+    "register",
+    "dashboard-empty",
+    "editor-import",
+    "editor",
+    "resumes",
+    "diagnosis",
+    "match-custom",
+    "match",
+    "report",
+    "polish",
+    "jobs",
+    "assistant",
+    "chat",
+    "history",
+    "settings",
+    "dashboard",
+    "admin",
+    "admin-users",
+    "admin-jobs",
+    "admin-skills",
+    "admin-templates",
+    "admin-knowledge",
+    "admin-models",
+    "admin-prompts",
+    "admin-logs",
+    "admin-weights"
+  ],
+  "widths": [
+    1440,
+    390,
+    360,
+    320,
+    768
+  ],
+  "browserNote": "首轮 Chrome 完成后连续执行的 Firefox 注册触发 429。保留限流策略，分开运行后通过。WebKit 指 Playwright 引擎。",
+  "packaged": [
+    "PASS 入口缓存策略、深链、静态资源压缩 2 个 161821 → 60797 字节",
+    "PASS 发行包 audit-v1 用户 2 公开岗位 36 知识文档 10 技能 14",
+    "PASS 注册、登录、个人信息、拒绝非管理员",
+    "PASS pdf 上传、权限隔离、解析与来源 11 组，未自动写入",
+    "PASS docx 上传、权限隔离、解析与来源 11 组，未自动写入",
+    "PASS 编辑、诊断与知识引用 2",
+    "PASS 报告复算和推荐排序 36 岗，合成样本 career-match-2.0 85.86",
+    "PASS 诊断、匹配与润色报告的针对性检索，拒绝越权及未授权生成",
+    "PASS 针对性润色、逐条事实审核、仅应用选中项、版本对比、拒绝过期写入",
+    "PASS 确认导出及中文 PDF 回读",
+    "PASS 三种模板真实导出、版面不同、旧版本可重新下载",
+    "PASS 多轮、检索、摘要、会话隔离、记忆清除、附件鉴权、退出失效",
+    "PASS 普通演示账号登录与角色限制"
+  ],
+  "localToolPaths": [
+    "local diagnose SUCCEEDED parse_resume → diagnose_resume → retrieve_knowledge",
+    "local recommend SUCCEEDED parse_resume → extract_skills → search_jobs → match_job",
+    "local match SUCCEEDED parse_resume → extract_skills → match_job",
+    "local polish SUCCEEDED parse_resume → extract_skills → match_job → retrieve_knowledge → polish_resume → verify_resume",
+    "local compare SUCCEEDED compare_resume",
+    "local knowledge SUCCEEDED retrieve_knowledge",
+    "local export WAITING_INPUT ",
+    "local export SUCCEEDED export_resume"
+  ],
+  "realToolPaths": [
+    "real 自动 SUCCEEDED parse_resume → diagnose_resume",
+    "real 自动 SUCCEEDED parse_resume → extract_skills → search_jobs → match_job",
+    "real 自动 SUCCEEDED parse_resume → extract_skills → match_job → retrieve_knowledge → polish_resume → verify_resume",
+    "real 自动 SUCCEEDED compare_resume",
+    "real 自动 SUCCEEDED retrieve_knowledge"
+  ],
+  "realChecks": [
+    "PASS 正在执行的任务拒绝跨用户停止，所有者取消后收到 CANCELLED",
+    "PASS 主动断流后按请求键和游标恢复，重复提交被拒绝",
+    "PASS 无 goal 的真实自动规划、取消后继续、五类工具路径、RAG 引用及审核",
+    "PASS 真实模型根据报告薄弱项和公开知识生成建议，引用有效且未修改分数"
+  ],
+  "isolation": [
+    "PASS 归属隔离、会话选择、五轮摘要、SSE 过滤、清除后独立重建",
+    "PASS AI 离线时 ready 503、存活 200、简历编辑成功、任务失败落库",
+    "PASS AI 恢复、整栈重启、账号及消息、草稿、Chroma 命中片段与分数一致"
+  ],
+  "knowledgeAndSql": [
+    "PASS md 向量检索、来源、空命中、替换、重建、版本冲突、越权、删除",
+    "PASS txt 向量检索、来源、空命中、替换、重建、版本冲突、越权、删除",
+    "PASS pdf 向量检索、来源、空命中、替换、重建、版本冲突、越权、删除",
+    "PASS docx 向量检索、来源、空命中、替换、重建、版本冲突、越权、删除",
+    "PASS V1→V2→V3，中文默认值和 9 项约束",
+    "PASS 最小化数据库权限、首次管理员引导、拒绝重复引导",
+    "PASS 逻辑备份恢复到独立库，26 张表计数与私有附件摘要一致"
+  ],
+  "localPerformance": [
+    "模拟岗位 1000，预热 10，10 线程 200 次分页，P50 103.39ms，P95 129.70ms，最大 159.78ms",
+    "5 次本地搜索 SSE 首事件，最大 159.22ms"
+  ],
+  "imageInputFingerprint": "8377dbe9e887c935ecf776bbd9f8285becc3b3c5661cac4dbbfb5ddcca0fff93",
+  "archivedImages": {
+    "smartresume-bundle/mysql:1.0.0-7dcddc01f13b": "sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b",
+    "smartresume-bundle/ai-service:1.0.0-b034c23279a6": "sha256:b034c23279a6f5cf18f760dd9c4b44000948bd0d42dc34e13faf503b5fb2915a",
+    "smartresume-bundle/backend:1.0.0-827ccbe5f077": "sha256:827ccbe5f077f20215580694ca3a7e5256c090bedd86ec814e5611b3c50465ee",
+    "smartresume-bundle/frontend:1.0.0-4ecaba19c370": "sha256:4ecaba19c370f99376c019ee7ec4372f708d4c459383e19b4f240524690ae760"
+  },
+  "imageNote": "最终镜像清单。浏览器业务回归使用同版本的离线包，后续前端镜像另附依赖许可，未改业务逻辑。",
+  "uploadBoundaries": {
+    "damaged": 415,
+    "passwordProtected": 415,
+    "wrongExtension": 415,
+    "oversize": 413,
+    "imageOnlyParse": 422,
+    "revisionAfterFailure": 1
+  },
+  "restore": {
+    "tables": 26,
+    "attachmentDigests": 18,
+    "reportDigests": 4,
+    "knowledgeIndexKeys": 10,
+    "serviceCredentialsRotated": true
+  }
+}

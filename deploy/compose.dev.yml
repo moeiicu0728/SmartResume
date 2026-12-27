@@ -1,0 +1,9 @@
+# 仅供宿主机开发。与根配置叠加后只启动 mysql 服务。
+services:
+  mysql:
+    ports:
+      - "127.0.0.1:${DB_PORT:-13306}:3306"
+    networks: [local_db]
+
+networks:
+  local_db: {}

@@ -1,0 +1,24 @@
+2026-12-26 · uv run --locked pytest -q -s
+Mock 表示决策替身，其他轨迹使用显式本地目标。未调用真实外部模型。
+Mock diagnose parse_resume:ok>diagnose_resume:ok SUCCEEDED 0
+.Mock recommend parse_resume:ok>extract_skills:ok>search_jobs:ok>match_job:ok SUCCEEDED 0
+.Mock polish retrieve_knowledge:ok>parse_resume:ok>extract_skills:ok>match_job:ok>polish_resume:ok>verify_resume:ok SUCCEEDED 0
+.Mock compare compare_resume:ok SUCCEEDED 0
+.Mock diagnose parse_resume:ok>diagnose_resume:ok SUCCEEDED 0
+Mock search search_jobs:ok WAITING_INPUT 0
+.polish polish parse_resume:ok>extract_skills:ok>match_job:ok>retrieve_knowledge:ok>polish_resume:ok>verify_resume:ok>polish_resume:ok>verify_resume:ok>polish_resume:ok>verify_resume:ok WAITING_INPUT 2
+.diagnose diagnose parse_resume:failed>parse_resume:ok>diagnose_resume:ok SUCCEEDED 0
+Mock parse parse_resume:failed>parse_resume:ok>parse_resume:denied WAITING_INPUT 0
+diagnose diagnose parse_resume:failed WAITING_INPUT 0
+.polish polish parse_resume:ok>extract_skills:ok>match_job:ok>retrieve_knowledge:ok>polish_resume:ok>verify_resume:ok>polish_resume:ok>verify_resume:ok SUCCEEDED 1
+.Mock diagnose search_jobs:denied WAITING_INPUT 0
+diagnose diagnose parse_resume:failed WAITING_INPUT 0
+.Mock parse parse_resume:denied WAITING_INPUT 0
+Mock parse parse_resume:denied WAITING_INPUT 0
+Mock parse parse_resume:denied WAITING_INPUT 0
+export None  WAITING_INPUT 0
+export export export_resume:ok SUCCEEDED 0
+compare compare compare_resume:denied WAITING_INPUT 0
+.gap gap parse_resume:ok>extract_skills:ok>match_job:ok>analyze_skill_gap:ok SUCCEEDED 0
+.............
+23 passed in 5.94s

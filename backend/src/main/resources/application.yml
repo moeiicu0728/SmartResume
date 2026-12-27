@@ -1,0 +1,42 @@
+spring:
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  application:
+    name: smart-resume
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:13306}/${MYSQL_DATABASE:smart_resume}?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&connectTimeout=1500&socketTimeout=10000
+    username: ${MYSQL_USER}
+    password: ${MYSQL_PASSWORD}
+    hikari:
+      connection-timeout: 2500
+      validation-timeout: 1000
+      initialization-fail-timeout: -1
+      maximum-pool-size: 6
+      minimum-idle: 0
+  sql:
+    init:
+      mode: never
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+server:
+  # 仅 Compose 内网的 Nginx 入口可重写来源，直连服务不采信客户端转发头。
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+mybatis-plus:
+  # 同一事务内的 JDBC 更新不触发 MyBatis 会话缓存失效，避免保存后读回旧快照。
+  configuration:
+    local-cache-scope: statement
+  global-config:
+    banner: false
+smart-resume:
+  ai-base-url: ${AI_BASE_URL:http://127.0.0.1:8000}
+  internal-token: ${AI_INTERNAL_TOKEN}
+  jwt-secret: ${JWT_SECRET}
+  jwt-issuer: smart-resume

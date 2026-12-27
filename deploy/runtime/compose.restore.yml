@@ -1,0 +1,10 @@
+# 只由安装程序在全新实例上使用。
+services:
+  mysql:
+    volumes: !override
+      - mysql_data:/var/lib/mysql
+      - type: bind
+        source: ${SR_BACKUP_SQL:?缺少备份文件}
+        target: /docker-entrypoint-initdb.d/001_restore.sql
+        read_only: true
+      - ./deploy/mysql/004_permissions.sh:/docker-entrypoint-initdb.d/004_permissions.sh:ro

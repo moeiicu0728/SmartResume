@@ -1,0 +1,36 @@
+[project]
+name = "smart-resume-ai"
+version = "1.0.0"
+description = "智历内部 AI 服务"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "fastapi>=0.120,<1",
+    "uvicorn>=0.34,<1",
+    "pydantic>=2.11,<3",
+    "pydantic-settings>=2.9,<3",
+    "langgraph>=1,<2", "langchain-openai>=1,<2", "chromadb>=1,<2",
+    "langchain-core>=1,<2", "onnxruntime>=1.20,<2", "numpy>=2,<3", "tokenizers>=1.0,<2",
+    "pymupdf>=1.26,<2", "python-docx>=1.2,<2",
+]
+
+[project.optional-dependencies]
+# 业务里程碑按需启用，基础镜像不加载模型或下载权重。
+agent = ["langgraph>=1,<2", "langchain>=1,<2", "langchain-openai>=1,<2"]
+rag = ["chromadb>=1,<2"]
+resume = ["pymupdf>=1.26,<2", "python-docx>=1.2,<2", "python-multipart>=0.0.20,<1"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<10",
+    "httpx2>=2,<3",
+    "ruff>=0.12,<1",
+    "httpx>=0.28,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
