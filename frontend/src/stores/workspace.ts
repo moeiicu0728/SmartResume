@@ -44,5 +44,10 @@ export const useWorkspace = defineStore('workspace', () => {
   function stream(id: string, message: ChatMessage, signal: AbortSignal) {
     return provider().stream(id, message, signal)
   }
-  return { ready, data, primary, unread, admin, init, signIn, signOut, run, refreshResume, recommendations, stream }
+  function setExternalAccess(enabled: boolean) {
+    if (!state.value) return
+    state.value.preferences.externalAiEnabled = enabled
+    state.value = { ...state.value }
+  }
+  return { setExternalAccess, ready, data, primary, unread, admin, init, signIn, signOut, run, refreshResume, recommendations, stream }
 })

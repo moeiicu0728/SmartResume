@@ -25,9 +25,10 @@ services:
       - ./database/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
       - ./database/002_business.sql:/docker-entrypoint-initdb.d/002_business.sql:ro
       - ./database/003_knowledge.sql:/docker-entrypoint-initdb.d/003_knowledge.sql:ro
+      - ./database/004_personal_models.sql:/docker-entrypoint-initdb.d/004_personal_models.sql:ro
       - ./deploy/mysql/004_permissions.sh:/docker-entrypoint-initdb.d/004_permissions.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h127.0.0.1 -u\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -Nse 'SELECT version FROM schema_versions WHERE version=3' | grep -qx 3"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h127.0.0.1 -u\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -Nse 'SELECT version FROM schema_versions WHERE version=4' | grep -qx 4"]
       interval: 5s
       timeout: 4s
       retries: 20
@@ -81,6 +82,7 @@ services:
       AI_BASE_URL: http://ai-service:8000
       AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:?缺少 AI_INTERNAL_TOKEN}
       JWT_SECRET: ${JWT_SECRET:?缺少 JWT_SECRET}
+      MODEL_VAULT_SECRET: ${MODEL_VAULT_SECRET:-${JWT_SECRET:?缺少 JWT_SECRET}}
     depends_on:
       mysql:
         condition: service_healthy

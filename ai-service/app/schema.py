@@ -163,7 +163,30 @@ class Scope(Data):
         return self
 
 
+class PersonalChat(Data):
+    # 只允许预设地址，密钥不进入图状态和检查点。
+    provider: Literal["DEEPSEEK", "OPENAI", "QWEN", "SILICONFLOW"]
+    model: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_./:-]{0,127}$")
+    apiKey: SecretStr = Field(repr=False, exclude=True, min_length=8, max_length=512)
+
+    def settings(self, cfg: ModelSettings):
+        endpoints = {
+            "DEEPSEEK": "https://api.deepseek.com",
+            "OPENAI": "https://api.openai.com/v1",
+            "QWEN": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "SILICONFLOW": "https://api.siliconflow.cn/v1",
+        }
+        return cfg.model_copy(
+            update={
+                "llm_model": self.model,
+                "llm_base_url": endpoints[self.provider],
+                "llm_api_key": self.apiKey,
+            }
+        )
+
+
 class RequestBody(Data):
+    personal: PersonalChat | None = Field(default=None, exclude=True, repr=False)
     runId: Id
     input: Scope
 

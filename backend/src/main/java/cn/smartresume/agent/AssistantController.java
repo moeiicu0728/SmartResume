@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import cn.smartresume.system.AiClient;
 import cn.smartresume.system.ModelPolicy;
+import cn.smartresume.system.PersonalModels;
 import cn.smartresume.resume.ResumeMapper;
 import cn.smartresume.jobs.CatalogMapper;
 import cn.smartresume.jobs.MatchContext;
@@ -33,7 +34,9 @@ public class AssistantController {
     private final CatalogMapper jobs;
     private final TransactionTemplate tx;
     private final ModelPolicy policies;
-    public AssistantController(Business b,AiClient ai,ResumeMapper resumes,CatalogMapper jobs,TransactionTemplate tx,ConversationMemory memory,ModelPolicy policies) {
+    private final PersonalModels models;
+    public AssistantController(Business b,AiClient ai,ResumeMapper resumes,CatalogMapper jobs,TransactionTemplate tx,ConversationMemory memory,ModelPolicy policies,PersonalModels models) {
+        this.models=models;
         this.policies=policies;
         this.memory=memory;
         this.b=b;this.ai=ai;this.resumes=resumes;this.jobs=jobs;this.tx=tx;
@@ -251,7 +254,9 @@ public class AssistantController {
         var progress=com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         var out=response.getOutputStream();
         try {
-            ai.forward(run,context,out,(event,data)->{
+            var personal=Boolean.TRUE.equals(context.get("external")) && Boolean.TRUE.equals(started.policy().policy().get("enabled"))
+                    && input.goal==null ? models.current() : null;
+            ai.forward(run,context,out,personal,(event,data)->{
                 if(event.equals("usage")){
                     policies.record(run,started.policy(),data);
                     return;

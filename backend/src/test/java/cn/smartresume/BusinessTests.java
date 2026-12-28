@@ -287,6 +287,24 @@ class BusinessTests {
         assertThat(cleared.path("roles").isEmpty()).isTrue();
     }
 
+    @Test void personalModelIsolation() throws Exception {
+        var path="/me/chat-model";
+        var secret=UUID.randomUUID().toString();
+        var form=Map.of("provider","DEEPSEEK","model","sample","apiKey",secret,"authorized",true);
+        call("GET",path,"",null,401);
+        var result=call("PUT",path,a,form,200);
+        assertThat(result.path("configured").asBoolean()).isTrue();
+        assertThat(result.toString()).doesNotContain(secret,"apiKey");
+        assertThat(call("GET",path,b,null,200).path("configured").asBoolean()).isFalse();
+        call("PUT",path,b,Map.of("provider","DEEPSEEK","model","sample","authorized",true),400);
+        call("PUT",path,a,Map.of("provider","OPENAI","model","sample","authorized",true),400);
+        call("PUT",path,a,Map.of("provider","DEEPSEEK","model","new","authorized",false),200);
+        call("POST",path+"/test",a,Map.of("provider","DEEPSEEK","model","new","authorized",false),403);
+        call("DELETE",path,b,null,200);
+        assertThat(call("GET",path,a,null,200).path("model").asText()).isEqualTo("new");
+        assertThat(call("DELETE",path,a,null,200).path("authorized").asBoolean()).isFalse();
+    }
+
     @Test void assistantScope() throws Exception {
         var path="/conversations/"+call("POST","/conversations",a,null,200).get("id").asText();
         var version=call("POST","/resumes",b,Map.of("title","别人的简历"),200);

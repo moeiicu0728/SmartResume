@@ -53,6 +53,9 @@ ROOT_FILES = {
 }
 EXTENSIONS = {
     ".vue",
+    ".cs",
+    ".nsi",
+    ".ps1",
     ".ts",
     ".js",
     ".mjs",

@@ -4,6 +4,7 @@ import cn.smartresume.common.Business;
 import cn.smartresume.common.Problem;
 import cn.smartresume.system.AiClient;
 import cn.smartresume.system.ModelPolicy;
+import cn.smartresume.system.PersonalModels;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Service;
 import java.util.HashMap;
@@ -14,8 +15,10 @@ class KnowledgeSearch {
     private final Business b;
     private final AiClient ai;
     private final ModelPolicy policies;
+    private final PersonalModels models;
 
-    KnowledgeSearch(Business b, AiClient ai, ModelPolicy policies) {
+    KnowledgeSearch(Business b, AiClient ai, ModelPolicy policies,PersonalModels models) {
+        this.models=models;
         this.b=b;
         this.ai=ai;
         this.policies=policies;
@@ -36,6 +39,10 @@ class KnowledgeSearch {
         if(generate && !Boolean.TRUE.equals(policy.policy().get("enabled")))
             throw new Problem(409,"MODEL_DISABLED","模型已停用，请关闭生成选项");
         args.put("policy",policy.policy());
+        if(generate && Boolean.TRUE.equals(models.status().get("authorized"))) {
+            var personal=models.current();
+            if(personal!=null) args.put("personal",personal);
+        }
         var result=ai.knowledge("search",args);
         if(result instanceof com.fasterxml.jackson.databind.node.ObjectNode data && data.has("usage"))
             for(var item:data.remove("usage")) policies.record(null,policy,item);

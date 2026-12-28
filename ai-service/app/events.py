@@ -28,6 +28,11 @@ def register(app, auth, cfg):
         queue = asyncio.Queue()
         seq = 0
         c = body.input
+        runtime = cfg
+        if body.personal:
+            if not c.external or not c.policy.enabled or c.goal:
+                raise HTTPException(403)
+            runtime = body.personal.settings(cfg)
         mode = "local" if c.goal else cfg.agent_mode
 
         async def emit(event, **fields):
@@ -57,7 +62,7 @@ def register(app, auth, cfg):
                         "local": "本地工具模式",
                     }[mode],
                 )
-                s = await execute(c, cfg, emit)
+                s = await execute(c, runtime, emit)
                 if s.execution_status == "FAILED":
                     raise Halt(s.final_answer)
                 answer = ("【Mock 模型测试】" if mode == "mock" else "") + s.final_answer

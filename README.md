@@ -2,6 +2,12 @@
 
 让每一份简历，更接近理想岗位。
 
+## Windows 独立桌面版 1.1.0
+
+[下载 Windows x64 安装包](https://github.com/moeiicu0728/SmartResume/releases/download/v1.1.0/SmartResume-1.1.0-Windows-x64-Setup.exe) · [版本说明和校验文件](https://github.com/moeiicu0728/SmartResume/releases/tag/v1.1.0)
+
+运行安装程序，安装后从桌面打开智历，注册本机账号。工作台顶部的 **API 设置** 支持配置、测试和删除个人密钥。无需 Docker。详见[桌面版安装和构建说明](docs/Windows桌面版.md)。桌面版与下方 1.0.0 容器版的数据分别保存。
+
 本科毕业设计《基于大模型接口的简历润色与岗位匹配系统的设计与实现》。Vue 3 通过同源 `/api/v1` 访问 Spring Boot。Java 负责认证、权限、版本、任务及 MySQL 持久化，FastAPI 在内网执行 LangGraph、Chroma 检索、本地 BGE 匹配与 PDF 渲染。
 
 [使用说明](docs/项目使用说明.md) · [系统部署](docs/系统部署说明.md) · [接口](docs/接口文档.md) · [数据库](docs/数据库设计.md) · [Agent](docs/Agent架构说明.md) · [匹配算法](docs/匹配算法说明.md) · [测试报告与完成度](docs/系统测试报告.md) · [答辩演示](docs/毕业答辩演示流程.md)

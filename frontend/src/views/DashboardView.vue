@@ -11,6 +11,7 @@ import ScoreRing from '../components/ui/ScoreRing.vue'
 import CompanyMark from '../components/jobs/CompanyMark.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 
+import ChatSettings from '../components/ChatSettings.vue'
 import { mockMode } from '../services/platform'
 const workspace = useWorkspace()
 const actions = ref<InstanceType<typeof ResumeActions>>()
@@ -42,6 +43,7 @@ const tools = [
         <div class="actions">
           <UiButton variant="primary" :icon="Upload" @click="open('upload')">上传简历</UiButton>
           <UiButton :icon="Plus" @click="open('create')">新建简历</UiButton>
+          <ChatSettings v-if="!mockMode" />
         </div>
       </div>
     </section>
@@ -139,7 +141,7 @@ const tools = [
 .welcome-copy h2 { display: flex; align-items: center; white-space: nowrap; font-size: clamp(25px, 2.05vw, 33px); font-weight: 680; letter-spacing: -.02em; color: #161c3b; }
 .greeting { width: 29px; height: 29px; flex-shrink: 0; margin-left: 11px; transform: rotate(2deg); }
 .welcome-copy p { margin: 5px 0 21px; font-size: 14px; color: #5a6686; letter-spacing: .04em; }
-.welcome .actions { gap: 12px; }
+.welcome .actions { gap: 12px; flex-wrap:wrap; }
 .welcome .btn { padding-inline: 17px; min-height: 38px; }
 .welcome .btn-base { border-color: #d7dcf4; color: #3d4664; }
 .tools { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 17px; }
@@ -195,7 +197,7 @@ const tools = [
   .recommendations { grid-template-columns: 1fr; gap: 10px; }
   .job-brief { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .job-brief .spread { flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
-  .welcome-copy { padding-inline: 24px; }
+  .welcome-copy { padding-inline: 24px; width:100%; }
 }
 @media (max-width: 550px) {
   .welcome { border-radius: 14px; }
@@ -204,8 +206,8 @@ const tools = [
   .greeting { width: 23px; height: 23px; margin-left: 7px; }
   .welcome-copy p { font-size: 12px; margin: 6px 0 18px; letter-spacing: 0; }
   .welcome::after { width: 59%; background-position: 78% 45%; mask-image: linear-gradient(90deg, transparent 2%, black 70%); }
-  .welcome .actions { gap: 8px; }
-  .welcome .btn { font-size: 13px; padding: 7px 11px; min-height: 35px; }
+  .welcome .actions { gap: 6px; }
+  .welcome .btn { font-size: 13px; padding: 7px 8px; min-height: 35px; }
   .quick { gap: 9px; padding: 14px 11px; }
   .quick-arrow { display: none; }
   .quick .icon-block { width: 35px; height: 35px; border-radius: 10px; }

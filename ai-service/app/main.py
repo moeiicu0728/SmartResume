@@ -13,7 +13,7 @@ from .events import register
 from .knowledge import register as register_knowledge
 from .match_api import register as register_matching
 from .review_api import register as register_reviews
-from .schema import ModelSettings
+from .schema import ModelSettings, PersonalChat
 
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -130,6 +130,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     (root / p).is_file() for p in ("model_quantized.onnx", "tokenizer.json")
                 ),
             },
+        )
+
+    @app.post("/internal/v1/chat/test", dependencies=[Depends(authorize)])
+    async def test_chat(body: PersonalChat, request: Request):
+        import asyncio
+        import httpx
+
+        settings = body.settings(config)
+        data = {
+            "model": body.model,
+            "messages": [{"role": "user", "content": "Reply OK"}],
+            "max_tokens": 16,
+        }
+        if body.provider == "DEEPSEEK":
+            data["thinking"] = {"type": "disabled"}
+        connected = False
+        try:
+            async with (
+                asyncio.timeout(12),
+                httpx.AsyncClient(timeout=10, follow_redirects=False, trust_env=False) as client,
+            ):
+                result = await client.post(
+                    settings.llm_base_url + "/chat/completions",
+                    headers={"Authorization": "Bearer " + body.apiKey.get_secret_value()},
+                    json=data,
+                )
+                result.raise_for_status()
+                message = result.json()["choices"][0]["message"]
+                connected = message["role"] == "assistant" and isinstance(message["content"], str)
+        except (httpx.HTTPError, TimeoutError, KeyError, IndexError, TypeError, ValueError):
+            pass
+        return Envelope(
+            code="OK", message="成功", data={"connected": connected}, traceId=request.state.trace
         )
 
     register(app, [Depends(authorize)], config)

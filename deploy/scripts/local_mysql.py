@@ -13,25 +13,30 @@ from pathlib import Path
 
 from dev import ROOT, settings
 
-HOME = ROOT / ".local" / "mysql8"
-DATA = HOME / "data"
-PID = HOME / "mysql.pid"
 
 
 def fail(message):
     sys.exit(message)
 
 
-def main():
+def main(argv=None, *, desktop=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["start", "stop", "status", "test", "migrate"])
     parser.add_argument(
         "--bin", type=Path, help="MySQL 8.0 的 bin 目录，已加入 PATH 可省略"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if os.name != "nt":
         fail("该辅助脚本适用于 Windows，其他平台请使用开发 Compose 配置。")
-    cfg = settings()
+    if desktop:
+        root, cfg = desktop
+        if cfg["MYSQL_DATABASE"] != "smart_resume_desktop":
+            fail("仅允许桌面专用实例")
+    else:
+        root, cfg = ROOT, settings()
+    HOME = root / ".local" / "mysql8"
+    DATA = HOME / "data"
+    PID = HOME / (f"mysql-{os.getpid()}.pid" if desktop else "mysql.pid")
     port = int(cfg["DB_PORT"])
     if cfg.get("DB_HOST") != "127.0.0.1" or port == 3306:
         fail("独立实例仅允许 127.0.0.1 且不得使用 3306。")
@@ -50,7 +55,7 @@ def main():
     if root_pwd == app_pwd:
         fail("管理员和业务账号必须使用不同凭据。")
     for path in (HOME, DATA, PID):
-        if not path.resolve().is_relative_to(ROOT) or path.is_symlink():
+        if not path.resolve().is_relative_to(root) or path.is_symlink():
             fail("数据目录或 PID 文件位置不安全。")
     path = args.bin or Path(shutil.which("mysqld.exe") or ".").parent
     server, client = (path / "mysqld.exe").resolve(), (path / "mysql.exe").resolve()
@@ -87,9 +92,14 @@ def main():
 
     def verify():
         # 先核对服务器返回的实际数据路径，再进行任何建表或关闭操作。
-        actual = query("SELECT @@datadir;")
-        if Path(actual.replace("\\\\", "\\")).resolve() != DATA.resolve():
-            fail("目标数据目录与独立实例不符，停止操作。")
+        raw = bytes.fromhex(query("SELECT HEX(@@datadir);"))
+        for codec in ("utf-8", "mbcs"):
+            try:
+                if Path(raw.decode(codec)).resolve() == DATA.resolve():
+                    return
+            except (UnicodeDecodeError, OSError, ValueError):
+                continue
+        fail("目标数据目录与独立实例不符，停止操作。")
 
     def status():
         verify()
@@ -110,6 +120,8 @@ def main():
                 query((ROOT / "database/002_business.sql").read_text("utf-8"), True)
             if query("SELECT MAX(version) FROM schema_versions", True) == "2":
                 query((ROOT / "database/003_knowledge.sql").read_text("utf-8"), True)
+            if query("SELECT MAX(version) FROM schema_versions", True) == "3":
+                query((ROOT / "database/004_personal_models.sql").read_text("utf-8"), True)
             status()
             return
         if args.action == "status":
@@ -150,7 +162,9 @@ def main():
         "--no-defaults",
         "--console",
         f"--datadir={DATA.as_posix()}",
+        f"--basedir={server.parent.parent.as_posix()}",
         "--mysqlx=0",
+        "--no-monitor",
     ]
     options = [
         f"--port={port}",
@@ -160,6 +174,7 @@ def main():
         f"--pid-file={PID.as_posix()}",
     ]
     init = None
+    process = None
     try:
         with (HOME / "mysql.log").open("ab") as log:
             if first:
@@ -216,7 +231,13 @@ def main():
             query((ROOT / "database/001_init.sql").read_text(encoding="utf-8"), True)
             query((ROOT / "database/002_business.sql").read_text("utf-8"), True)
             query((ROOT / "database/003_knowledge.sql").read_text("utf-8"), True)
+            query((ROOT / "database/004_personal_models.sql").read_text("utf-8"), True)
         status()
+    except BaseException:
+        if process and process.poll() is None:
+            process.terminate()
+            process.wait(10)
+        raise
     finally:
         if init:
             init.unlink(missing_ok=True)

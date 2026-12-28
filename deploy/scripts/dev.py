@@ -154,6 +154,7 @@ def main():
                 "MYSQL_USER",
                 "MYSQL_PASSWORD",
                 "JWT_SECRET",
+                "MODEL_VAULT_SECRET",
                 "AI_INTERNAL_TOKEN",
                 "AI_BASE_URL",
                 "SERVER_PORT",

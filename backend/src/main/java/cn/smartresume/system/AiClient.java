@@ -88,6 +88,10 @@ public class AiClient {
         } catch(org.springframework.web.client.RestClientException e) { throw unavailable(); }
     }
 
+    public com.fasterxml.jackson.databind.JsonNode testModel(PersonalModels.Connection connection) {
+        return postAnalysis("chat/test",connection);
+    }
+
     public void cancel(long runId) {
         var trace=trace();
         try {
@@ -105,10 +109,17 @@ public class AiClient {
         void accept(String event, com.fasterxml.jackson.databind.node.ObjectNode data);
     }
     public void forward(long runId,Object authorizedInput,java.io.OutputStream output,Observer observer) {
+        forward(runId,authorizedInput,output,null,observer);
+    }
+    public void forward(long runId,Object authorizedInput,java.io.OutputStream output,PersonalModels.Connection personal,Observer observer) {
+        var payload=new java.util.HashMap<String,Object>();
+        payload.put("runId",Long.toString(runId));
+        payload.put("input",authorizedInput);
+        if(personal!=null) payload.put("personal",personal);
         String trace=trace();
         try {
             worker.post().uri("/internal/v1/runs/stream").header("X-Trace-Id",trace)
-                .accept(org.springframework.http.MediaType.TEXT_EVENT_STREAM).body(java.util.Map.of("runId",Long.toString(runId),"input",authorizedInput))
+                .accept(org.springframework.http.MediaType.TEXT_EVENT_STREAM).body(payload)
                 .exchange((req,res)->{
                     var type=res.getHeaders().getContentType();
                     if (!res.getStatusCode().is2xxSuccessful() || type==null ||

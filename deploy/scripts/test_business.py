@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from dev import ROOT, settings
 
-def main():
+def main(build_dir=None):
     cfg = settings()
     if cfg["DB_HOST"] != "127.0.0.1" or cfg["DB_PORT"] != "13306":
         sys.exit("只允许项目本机实例")
@@ -25,11 +25,11 @@ def main():
     sql(f"CREATE DATABASE {name} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci")
     try:
         sql(f"GRANT SELECT,INSERT,UPDATE,DELETE ON `{name.replace('_',chr(92)+'_')}`.* TO '{user}'@'localhost'")
-        for file in ("001_init.sql","002_business.sql","003_knowledge.sql"):
+        for file in ("001_init.sql","002_business.sql","003_knowledge.sql","004_personal_models.sql"):
             sql(f"USE {name};\n"+(ROOT/"database"/file).read_text("utf-8"))
         env = {**os.environ,**{k:cfg[k] for k in ("MYSQL_USER","MYSQL_PASSWORD","DB_HOST","DB_PORT")}}
         env.update(MYSQL_DATABASE=name,SR_TEST_DB=name,JWT_SECRET=secrets.token_urlsafe(48),AI_INTERNAL_TOKEN=secrets.token_urlsafe(48))
-        subprocess.run([shutil.which("mvn"),"-B","-ntp","clean","verify"],cwd=ROOT/"backend",env=env,check=True)
+        subprocess.run([shutil.which("mvn"),"-B","-ntp","clean","verify"],cwd=build_dir or ROOT/"backend",env=env,check=True)
     finally:
         sql(f"REVOKE SELECT,INSERT,UPDATE,DELETE ON `{name.replace('_',chr(92)+'_')}`.* FROM '{user}'@'localhost'; DROP DATABASE {name};")
 

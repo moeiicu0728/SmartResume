@@ -28,7 +28,8 @@ public class DemoSeed implements CommandLineRunner {
             var schema=connection.getCatalog();
             boolean local=jdbc.startsWith("jdbc:mysql://127.0.0.1:13306/") && schema.equals("smart_resume");
             boolean demo=jdbc.startsWith("jdbc:mysql://mysql:3306/") && schema.equals("smart_resume_demo");
-            if(!local && !demo) throw new IllegalStateException("仅允许专用演示库");
+            boolean desktop=jdbc.startsWith("jdbc:mysql://127.0.0.1:") && schema.equals("smart_resume_desktop");
+            if(!local && !demo && !desktop) throw new IllegalStateException("仅允许专用演示库");
         } catch (java.sql.SQLException e) { throw new IllegalStateException("数据库连接失败"); }
         account("user","体验用户","USER",userPassword);
         account("admin","演示管理员","ADMIN",adminPassword);

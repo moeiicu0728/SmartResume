@@ -46,7 +46,7 @@ def check(project):
     assert sql("SELECT VERSION()").startswith("8.")
     assert (
         sql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()", schema)
-        == "26"
+        == "27"
     )
     with isolated() as name:
         sql((DB / "001_init.sql").read_bytes(), name)
@@ -57,16 +57,17 @@ def check(project):
         )
         sql((DB / "002_business.sql").read_bytes(), name)
         sql((DB / "003_knowledge.sql").read_bytes(), name)
+        sql((DB / "004_personal_models.sql").read_bytes(), name)
         assert (
             sql("SELECT GROUP_CONCAT(version ORDER BY version) FROM schema_versions", name)
-            == "1,2,3"
+            == "1,2,3,4"
         )
         assert (
             sql("SELECT title,category FROM knowledge_documents", name) == "合成条目\t简历写作规范"
         )
         sql((DB / "repair/003_charset.sql").read_bytes(), name)
         assert sql((DB / "tests/constraints.sql").read_bytes(), name) == "9\tPASS"
-        print("PASS V1→V2→V3，中文默认值和 9 项约束", flush=True)
+        print("PASS V1→V2→V3→V4，中文默认值和 9 项约束", flush=True)
         user = read_env(project.config)["MYSQL_USER"]
         assert re.fullmatch("[a-z][a-z0-9_]{0,31}", user)
         grants = sql(f"SHOW GRANTS FOR '{user}'@'%'")

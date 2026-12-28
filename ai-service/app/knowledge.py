@@ -17,7 +17,7 @@ from pydantic import Field, StrictInt, ValidationError, field_validator
 
 from . import documents, embedding
 from .gateway import endpoint, redact
-from .schema import Data, Halt, RuntimePolicy
+from .schema import Data, Halt, RuntimePolicy, PersonalChat
 from .telemetry import invoke, sink
 
 
@@ -33,6 +33,7 @@ class Source(Data):
 
 
 class Query(Data):
+    personal: PersonalChat | None = Field(default=None, exclude=True, repr=False)
     policy: RuntimePolicy = Field(default_factory=RuntimePolicy)
     query: str = Field(min_length=1, max_length=240)
     keys: list[UUID] = Field(max_length=5000)
@@ -328,6 +329,11 @@ def register(app, auth, cfg):
 
     @app.post("/internal/v1/knowledge/search", dependencies=auth)
     async def test(body: Query, request: Request):
+        runtime = cfg
+        if body.personal:
+            if not body.generate or not body.policy.enabled:
+                raise HTTPException(403)
+            runtime = body.personal.settings(cfg)
         metrics = []
 
         async def collect(event, **item):
@@ -338,7 +344,7 @@ def register(app, auth, cfg):
             result = await retrieve(
                 body.query,
                 body.top_k,
-                cfg,
+                runtime,
                 keys=body.keys,
                 threshold=body.threshold,
                 generate_answer=body.generate,
