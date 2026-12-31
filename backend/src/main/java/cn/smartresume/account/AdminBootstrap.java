@@ -37,14 +37,14 @@ public class AdminBootstrap implements CommandLineRunner {
     public void run(String... args) {
         if(!validator.validate(new Login(email)).isEmpty() || password.length()<12)
             throw new IllegalStateException("请为初始化指定有效邮箱和至少 12 位独立口令");
-        b.one("SELECT version FROM schema_versions WHERE version=3 FOR UPDATE");
+        b.one("SELECT version FROM schema_versions WHERE version=5 FOR UPDATE");
         if(b.db.queryForObject("SELECT COUNT(*) FROM users WHERE role='ADMIN' OR email=?",Integer.class,email)>0)
             throw new IllegalStateException("已有管理员或邮箱已注册，未变更权限");
         long id=b.insert("INSERT INTO users(email,display_name,role,password_hash) VALUES(?,?,'ADMIN',?)",
                 email,"系统管理员",auth.hash(password));
         b.db.update("""
-            INSERT INTO admin_audit_logs(actor_id,action,target_type,target_id,trace_id,result_code)
-            VALUES(?,'BOOTSTRAP','USER',?,UUID(),'OK')
+            INSERT INTO activity_logs(kind,actor_id,operation,target_type,target_id,trace_id,result_code)
+            VALUES('ADMIN',?,'BOOTSTRAP','USER',?,UUID(),'OK')
             """,id,Long.toString(id));
     }
 }

@@ -40,7 +40,7 @@ public class KnowledgeController {
              file_format format,embedding_model model,revision,index_key sourceId,index_status status,
              chunk_size chunkSize,chunk_overlap chunkOverlap,
              DATE_FORMAT(d.updated_at,'%Y-%m-%dT%H:%i:%s.%fZ') updatedAt,
-             (SELECT COUNT(*) FROM knowledge_chunks k WHERE k.document_id=d.id AND k.revision=d.revision) chunks
+             JSON_LENGTH(d.chunks) chunks
              FROM knowledge_documents d ORDER BY updated_at DESC,id DESC
             """);
         return ok(Map.of("items",rows,"categories",CATEGORIES));
@@ -79,7 +79,7 @@ public class KnowledgeController {
     @PostMapping("/{id}/reindex")
     public ApiResponse<?> reindex(@PathVariable long id,@Valid @RequestBody Reindex input) {
         var row=current(id,input.revision);
-        var bytes=(byte[])b.one("SELECT payload FROM private_files WHERE storage_key=?",row.get("storage_key")).get("payload");
+        var bytes=(byte[])row.get("payload");
         return publish(row,bytes,(String)row.get("title"),(String)row.get("file_format"),(String)row.get("category"),
             (String)row.get("license_note"),input.chunkSize!=null?input.chunkSize:((Number)row.get("chunk_size")).intValue(),
             input.chunkOverlap!=null?input.chunkOverlap:((Number)row.get("chunk_overlap")).intValue());
@@ -120,33 +120,27 @@ public class KnowledgeController {
             int block=result.path("chunkSize").asInt(),shared=result.path("chunkOverlap").asInt();
             id=Objects.requireNonNull(tx.execute(t->{
                 long doc;
-                String storage=files.store(bytes);
                 if(prior==null) {
                     doc=b.insert("""
-                        INSERT INTO knowledge_documents(title,source_uri,license_note,storage_key,content_hash,category,
+                        INSERT INTO knowledge_documents(title,source_uri,license_note,payload,content_hash,category,
                            file_format,embedding_model,chunk_size,chunk_overlap,index_status,index_key)
                         VALUES(?,?,?,?,?,?,?,?,?,?,'READY',?)
-                        """,name,"upload:"+name,license,storage,hash,category,format,model,block,shared,key);
+                        """,name,"upload:"+name,license,bytes,hash,category,format,model,block,shared,key);
                 } else {
                     doc=((Number)prior.get("id")).longValue();
                     if(b.db.update("""
-                        UPDATE knowledge_documents SET title=?,source_uri=?,license_note=?,storage_key=?,content_hash=?,
+                        UPDATE knowledge_documents SET title=?,source_uri=?,license_note=?,payload=?,content_hash=?,
                         category=?,file_format=?,embedding_model=?,chunk_size=?,chunk_overlap=?,revision=?,index_key=?,index_status='READY'
                         WHERE id=? AND revision=? AND index_status!='DISABLED'
-                        """,name,"upload:"+name,license,storage,hash,category,format,model,block,shared,version,key,doc,version-1)!=1)
+                        """,name,"upload:"+name,license,bytes,hash,category,format,model,block,shared,version,key,doc,version-1)!=1)
                         throw stale();
-                    b.db.update("DELETE FROM knowledge_chunks WHERE document_id=?",doc);
-                    b.db.update("DELETE FROM private_files WHERE storage_key=?",prior.get("storage_key"));
                 }
                 int n=0;
                 for(var chunk:chunks) {
                     String vector=chunk.path("vectorKey").asText();
                     require(vector.equals(key+"-"+(++n)));
-                    b.db.update("""
-                        INSERT INTO knowledge_chunks(document_id,revision,ordinal_no,locator,vector_key)
-                        VALUES(?,?,?,?,?)
-                        """,doc,version,n,chunk.path("locator").asText(),vector);
                 }
+                b.db.update("UPDATE knowledge_documents SET chunks=? WHERE id=?",b.encode(chunks),doc);
                 b.audit(version==1?"PUBLISH":"REINDEX","KNOWLEDGE",doc);
                 return doc;
             }));
@@ -168,10 +162,8 @@ public class KnowledgeController {
         });
         if(row.get("index_key")!=null) ai.knowledge("delete",Map.of("key",row.get("index_key")));
         tx.executeWithoutResult(t->{
-            b.db.update("DELETE FROM knowledge_chunks WHERE document_id=?",id);
             if(b.db.update("DELETE FROM knowledge_documents WHERE id=? AND revision=? AND index_status='DISABLED'",id,revision)!=1)
                 throw stale();
-            b.db.update("DELETE FROM private_files WHERE storage_key=?",row.get("storage_key"));
             b.audit("DELETE","KNOWLEDGE",id);
         });
         return ok(null);

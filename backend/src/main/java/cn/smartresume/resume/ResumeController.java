@@ -35,15 +35,15 @@ public class ResumeController {
     @GetMapping("/templates")
     public ApiResponse<?> templates() {
         return ok(b.db.queryForList("""
-            SELECT code id,name,layout->>'$.color' color,layout->>'$.description' description
-            FROM resume_templates WHERE enabled=1 ORDER BY id
+            SELECT code id,name,payload->>'$.color' color,payload->>'$.description' description
+            FROM config_versions WHERE kind='TEMPLATE' AND enabled=1 ORDER BY id
             """));
     }
     private String defaultTemplate() {
-        return b.one("SELECT code FROM resume_templates WHERE enabled=1 ORDER BY id LIMIT 1").get("code").toString();
+        return b.one("SELECT code FROM config_versions WHERE kind='TEMPLATE' AND enabled=1 ORDER BY id LIMIT 1").get("code").toString();
     }
     private long template(String code) {
-        return b.db.queryForList("SELECT id FROM resume_templates WHERE code=? AND enabled=1 ORDER BY version DESC LIMIT 1",
+        return b.db.queryForList("SELECT id FROM config_versions WHERE kind='TEMPLATE' AND code=? AND enabled=1 ORDER BY version DESC LIMIT 1",
                 Long.class,code).stream().findFirst().orElseThrow(Problem::invalid);
     }
     private Map<String,Object> owned(long id) {
@@ -81,17 +81,15 @@ public class ResumeController {
         long id=create(title==null ? "上传简历" : title,templateId,"UPLOAD",b.encode(Content.blank()));
         String digest=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(src.bytes()));
         b.db.update("""
-            INSERT INTO resume_files(user_id,resume_id,kind,format,storage_key,size_bytes,sha256)
-            VALUES(?,?,'SOURCE',?,?,?,?)
-            """,uid(),id,src.format(),files.store(src.bytes()),src.bytes().length,digest);
+            UPDATE resumes SET source_format=?,source_file=?,sha256=? WHERE user_id=? AND id=?
+            """,src.format(),src.bytes(),digest,uid(),id);
         return detail(id);
     }
     @GetMapping("/resumes/{id}/file")
     public ResponseEntity<byte[]> download(@PathVariable long id) {
         var file=b.one("""
-            SELECT f.format,p.payload FROM resume_files f JOIN private_files p ON p.storage_key=f.storage_key AND p.user_id=f.user_id
-             JOIN resumes r ON r.id=f.resume_id AND r.user_id=f.user_id
-            WHERE f.user_id=? AND f.resume_id=? AND f.kind='SOURCE' AND r.status!='ARCHIVED'
+            SELECT source_format format,source_file payload FROM resumes
+            WHERE user_id=? AND id=? AND source_file IS NOT NULL AND status!='ARCHIVED'
             """,uid(),id);
         boolean pdf="PDF".equals(file.get("format"));
         return ResponseEntity.ok().contentType(pdf ? MediaType.APPLICATION_PDF :
@@ -130,7 +128,7 @@ public class ResumeController {
         Long templateId=null;
         if(!code.equals(r.get("templateId"))) {
             if(origin.equals("RESTORE")) templateId=b.db.queryForObject(
-                "SELECT MAX(id) FROM resume_templates WHERE code=?",Long.class,code);
+                "SELECT MAX(id) FROM config_versions WHERE kind='TEMPLATE' AND code=?",Long.class,code);
             if(templateId==null) templateId=template(code);
         }
         if (b.db.update("""
@@ -214,28 +212,24 @@ public class ResumeController {
         var r=owned(id);
         String title=r.get("title").toString();
         var code=r.get("templateId").toString();
-        if(b.db.queryForObject("SELECT COUNT(*) FROM resume_templates WHERE enabled=1 AND code=?",Integer.class,code)==0)
+        if(b.db.queryForObject("SELECT COUNT(*) FROM config_versions WHERE kind='TEMPLATE' AND enabled=1 AND code=?",Integer.class,code)==0)
             code=defaultTemplate();
         return detail(create(title.substring(0,Math.min(120,title.length()))+" 副本",code,
                 "COPY",b.encode(decode(mapper.current(uid(),id)).get("content"))));
     }
     @PutMapping("/resumes/{id}/primary") @Transactional
     public ApiResponse<?> primary(@PathVariable long id) {
+        b.one("SELECT id FROM users WHERE id=? FOR UPDATE",uid());
         b.one("SELECT id FROM resumes WHERE id=? AND user_id=? AND status!='ARCHIVED' FOR UPDATE",id,uid());
-        b.db.update("INSERT INTO primary_resumes VALUES(?,?) ON DUPLICATE KEY UPDATE resume_id=?",uid(),id,id);
+        b.db.update("UPDATE resumes SET primary_flag=NULL,updated_at=updated_at WHERE user_id=? AND primary_flag=1",uid());
+        b.db.update("UPDATE resumes SET primary_flag=1,updated_at=updated_at WHERE user_id=? AND id=?",uid(),id);
         return ok(null);
     }
     @DeleteMapping("/resumes/{id}") @Transactional
     public ApiResponse<?> archive(@PathVariable long id,@RequestParam int baseRevision) {
         owned(id);
-        if (b.db.update("UPDATE resumes SET status='ARCHIVED' WHERE user_id=? AND id=? AND revision=? AND status!='ARCHIVED'",
+        if (b.db.update("UPDATE resumes SET status='ARCHIVED',primary_flag=NULL,source_file=NULL,source_format=NULL,sha256=NULL WHERE user_id=? AND id=? AND revision=? AND status!='ARCHIVED'",
                 uid(),id,baseRevision)!=1) throw stale();
-        b.db.update("DELETE FROM primary_resumes WHERE resume_id=? AND user_id=?",id,uid());
-        b.db.update("""
-            DELETE p FROM private_files p JOIN resume_files f ON f.storage_key=p.storage_key AND p.user_id=f.user_id
-             WHERE f.user_id=? AND f.resume_id=?
-            """,uid(),id);
-        b.db.update("DELETE FROM resume_files WHERE user_id=? AND resume_id=?",uid(),id);
         return ok(null);
     }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowRight, ArrowUpRight, ChevronRight, FileText, MessageCircleMore, Plus, ScanText, Target, Upload, WandSparkles } from '@lucide/vue'
+import { ArrowRight, ArrowUpRight, ChevronRight, FileText, History, Plus, ScanText, Target, Upload, WandSparkles } from '@lucide/vue'
 import { useWorkspace } from '../stores/workspace'
 import { current, hasEvidence, reportPath } from '../utils/format'
 import type { Diagnosis, Resume } from '../types/platform'
@@ -8,9 +8,9 @@ import ResumeActions, { type ResumeAction } from '../components/resume/ResumeAct
 import ResumeRows from '../components/resume/ResumeRows.vue'
 import UiButton from '../components/ui/UiButton.vue'
 import ScoreRing from '../components/ui/ScoreRing.vue'
-import CompanyMark from '../components/jobs/CompanyMark.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 
+import { snapshots, shortlist, source } from '../services/jobSources'
 import ChatSettings from '../components/ChatSettings.vue'
 import { mockMode } from '../services/platform'
 const workspace = useWorkspace()
@@ -20,12 +20,13 @@ const resume = computed(() => workspace.primary)
 const complete = computed(() => resume.value && hasEvidence(current(resume.value).content))
 const latest = computed(() => resume.value && workspace.data.reports.find((r): r is Diagnosis =>
   r.type === 'DIAGNOSIS' && r.versionId === current(resume.value!).id))
-const recommendations = computed(() => resume.value ? workspace.recommendations(resume.value.id).slice(0, 3) : [])
+const publicJobs=computed(()=>shortlist(snapshots(workspace.data.jobs),resume.value && current(resume.value).content)
+  .filter(r=>r.hits.length).slice(0,3))
 const tools = [
   { title: 'AI 简历诊断', text: '发现简历问题', icon: ScanText, to: '/diagnosis', color: '#4f50dc' },
   { title: 'AI 简历润色', text: '优化内容表达', icon: WandSparkles, to: '/polish', color: '#8B5CF6' },
   { title: '岗位匹配', text: '分析岗位契合度', icon: Target, to: '/match', color: '#008f85' },
-  { title: '智能求职助手', text: '解答求职疑问', icon: MessageCircleMore, to: '/assistant', color: '#397ae6' },
+  { title: '历史记录', text: '查看已生成的报告', icon: History, to: '/history', color: '#397ae6' },
 ]
 </script>
 
@@ -72,7 +73,7 @@ const tools = [
         <RouterLink v-for="item in [
           { label:'我的简历', value:workspace.data.resumes.length, path:'/resumes' },
           { label:'收藏岗位', value:workspace.data.favorites.length, path:'/jobs?saved=1' },
-          { label:'私人岗位', value:workspace.data.jobs.filter(j=>j.private).length, path:'/match' }
+          { label:'BOSS 直聘公开岗位', value:snapshots(workspace.data.jobs).length, path:'/jobs' }
         ]" :key="item.path" :to="item.path" class="spread py-4">
           <span class="helper">{{ item.label }}</span><strong class="inline">{{ item.value }} <ChevronRight /></strong>
         </RouterLink>
@@ -111,23 +112,17 @@ const tools = [
       </section>
     </div>
 
-    <section v-if="recommendations.length && resume" class="card padded recommended">
+    <section v-if="!mockMode && resume" class="card padded recommended">
       <div class="card-top">
-        <h3 class="section-title">{{ mockMode?'为你推荐的岗位':'已匹配岗位 · 按得分排序' }}</h3>
-        <RouterLink class="text-btn subtle" to="/jobs">查看更多<ChevronRight /></RouterLink>
+        <h3 class="section-title">根据简历推荐 · BOSS 直聘公开快照</h3>
+        <RouterLink class="text-btn" :to="{path:'/jobs',query:{resume:resume.id}}">查找岗位<ChevronRight/></RouterLink>
       </div>
+      <p v-if="!publicJobs.length" class="helper">当前快照中没有直接命中的岗位，可根据求职意向搜索官网。</p>
       <div class="recommendations">
-        <RouterLink v-for="item in recommendations" :key="item.job.id" class="job-brief"
-          :to="{ path: '/match', query: { resume: resume.id, job: item.job.id }}">
-          <div class="inline">
-            <CompanyMark :job="item.job" />
-            <div><strong class="truncate block">{{ item.job.title }}</strong><p class="helper truncate">{{ item.job.company }} · {{ item.job.city }}</p></div>
-          </div>
-          <div class="spread">
-            <strong class="salary">{{ item.job.salary }}</strong>
-            <span class="tag tag-success">{{ item.score }}% 匹配</span>
-          </div>
-        </RouterLink>
+        <a v-for="{job,hits} in publicJobs" :key="job.key" class="job-brief" :href="source(job)" target="_blank" rel="noopener noreferrer">
+          <strong>{{job.title}}</strong><p class="helper">{{job.company}} · {{job.city}} · {{job.salary}}</p>
+          <span class="tag tag-primary">{{hits.slice(0,3).join(' · ')}}</span>
+        </a>
       </div>
     </section>
     <ResumeActions ref="actions" />

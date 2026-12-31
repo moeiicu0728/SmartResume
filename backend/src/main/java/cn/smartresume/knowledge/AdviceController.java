@@ -31,17 +31,16 @@ public class AdviceController {
     @PostMapping
     public ApiResponse<?> explain(@Valid @RequestBody Input input) {
         var row=b.one("""
-            SELECT IF(a.task_type='MATCH',p.details,a.result_json) details
+            SELECT a.result_json details
             FROM agent_runs a
             JOIN resume_versions v ON a.version_id=v.id AND a.user_id=v.user_id
             JOIN resumes r ON r.id=v.resume_id AND r.user_id=v.user_id
-            LEFT JOIN analysis_reports p ON a.id=p.run_id AND p.user_id=a.user_id AND p.report_type='MATCH'
             WHERE a.user_id=? AND a.task_type=? AND a.status='SUCCEEDED'
               AND r.status!='ARCHIVED' AND a.conversation_id IS NULL
-              AND IF(a.task_type='MATCH',p.id,a.id)=?
+              AND IF(a.task_type='MATCH',a.report_id,a.id)=?
             """,uid(),input.type.name(),input.reportId);
         if (input.generate && !Boolean.TRUE.equals(b.db.queryForObject("""
-            SELECT EXISTS(SELECT 1 FROM user_preferences WHERE user_id=? AND external_ai_enabled=1)
+            SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND external_ai_enabled=1)
             """,Boolean.class,uid()))) {
             throw new Problem(403,"CONSENT_REQUIRED","请先在个人设置中允许外部模型访问");
         }

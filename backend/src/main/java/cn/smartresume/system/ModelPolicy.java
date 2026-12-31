@@ -20,8 +20,8 @@ public class ModelPolicy {
 
     public Config config() {
         var rows=b.db.queryForList("""
-            SELECT parameters,enabled FROM model_configs
-            WHERE purpose='CHAT' AND provider_ref='ENV' AND model_name='LLM_MODEL'
+            SELECT payload parameters,enabled FROM config_versions
+            WHERE kind='MODEL' AND code='ENV:CHAT:LLM_MODEL'
             """);
         if(rows.isEmpty()) return new Config(0,true,15,400);
         var row=rows.get(0);
@@ -34,7 +34,7 @@ public class ModelPolicy {
         var c=config();
         var ids=new HashMap<String,Long>();
         var notes=new HashMap<String,String>();
-        for(var row:b.db.queryForList("SELECT id,scenario,body FROM prompt_versions WHERE active=1")) {
+        for(var row:b.db.queryForList("SELECT id,code scenario,payload->>'$.body' body FROM config_versions WHERE kind='PROMPT' AND enabled=1")) {
             String op=row.get("scenario").toString();
             if(!SCENARIOS.contains(op)) continue;
             ids.put(op,((Number)row.get("id")).longValue());
@@ -53,15 +53,15 @@ public class ModelPolicy {
         Long model=null;
         if(name.matches("[A-Za-z0-9_./:-]{1,128}") && !name.toLowerCase(Locale.ROOT).startsWith("sk-")) {
             b.db.update("""
-                INSERT INTO model_configs(purpose,provider_ref,model_name,parameters,enabled)
-                VALUES ('CHAT','OBSERVED',?,JSON_OBJECT(),0) ON DUPLICATE KEY UPDATE id=id
-                """,name);
+                INSERT INTO config_versions(kind,code,name,payload,enabled)
+                VALUES ('MODEL',CONCAT('OBSERVED:CHAT:',?),?,JSON_OBJECT(),0) ON DUPLICATE KEY UPDATE id=id
+                """,name,name);
             model=b.db.queryForObject("""
-                SELECT id FROM model_configs WHERE provider_ref='OBSERVED' AND purpose='CHAT' AND model_name=?
+                SELECT id FROM config_versions WHERE kind='MODEL' AND code=CONCAT('OBSERVED:CHAT:',?)
                 """,Long.class,name);
         }
         b.db.update("""
-            INSERT INTO ai_call_logs(run_id,trace_id,model_config_id,prompt_id,operation,input_tokens,output_tokens,duration_ms,result_code)
+            INSERT INTO activity_logs(run_id,trace_id,model_config_id,prompt_id,operation,input_tokens,output_tokens,duration_ms,result_code)
             VALUES(?,?,?,?,?,?,?,?,?)
             """,run,MDC.get("traceId"),model,snapshot.prompts.get(operation),operation,count(data,"inputTokens"),
             count(data,"outputTokens"),count(data,"durationMs"),result);

@@ -54,7 +54,7 @@ def run():
         return child
 
     def mysql(action):
-        local_mysql.main([action, "--bin", str(ROOT / "mysql/bin")], desktop=(STATE, cfg))
+        return local_mysql.main([action, "--bin", str(ROOT / "mysql/bin")], desktop=(STATE, cfg))
 
     show("正在载入本地 AI 服务…")
     started = False
@@ -68,12 +68,12 @@ def run():
         show("正在启动本机数据库，首次使用需要初始化…")
         mysql("start")
         started = True
-        mysql("migrate")
+        business["MYSQL_DATABASE"] = mysql("migrate") or cfg["MYSQL_DATABASE"]
         java = [JAVA, "-Dfile.encoding=UTF-8", "-XX:TieredStopAtLevel=1", "-Xmx512m",
                 "-jar", ROOT/"smart-resume.jar"]
         flag = STATE / "initialized-v1"
         if not flag.exists():
-            show("正在准备演示岗位…")
+            show("正在准备岗位索引…")
             import secrets
             proc = launch([*java, "--spring.profiles.active=local-seed", "--server.port=0"],
                           dict(business, DEMO_ADMIN_PASSWORD=keys[5], DEMO_USER_PASSWORD=secrets.token_hex(20)))

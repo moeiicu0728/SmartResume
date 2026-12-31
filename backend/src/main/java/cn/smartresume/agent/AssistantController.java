@@ -66,17 +66,19 @@ public class AssistantController {
                 row.put("summarized",!task.path("summary").asText().isBlank());
             }
             var messages=b.db.queryForList("""
-                SELECT CAST(m.id AS CHAR) id,LOWER(m.sender) role,m.body text,CAST(m.run_id AS CHAR) runId,
-                  DATE_FORMAT(m.created_at,'%Y-%m-%dT%H:%i:%s.%fZ') createdAt,
-                  IF(m.sender='ASSISTANT',CASE a.status WHEN 'SUCCEEDED' THEN 'complete'
+                SELECT CONCAT(a.id,'-',m.n) id,IF(m.n=0,'user','assistant') role,
+                  IF(m.n=0,a.question,a.answer) text,CAST(a.id AS CHAR) runId,
+                  DATE_FORMAT(IF(m.n=0,a.created_at,COALESCE(a.finished_at,a.updated_at)),'%Y-%m-%dT%H:%i:%s.%fZ') createdAt,
+                  IF(m.n=1,CASE a.status WHEN 'SUCCEEDED' THEN 'complete'
                     WHEN 'CANCELLED' THEN 'cancelled' WHEN 'WAITING_INPUT' THEN 'waiting' ELSE 'error' END,NULL) status,
-                  IF(m.sender='ASSISTANT' AND a.status='SUCCEEDED' AND r.status!='ARCHIVED'
+                  IF(m.n=1 AND a.status='SUCCEEDED' AND r.status!='ARCHIVED'
                      AND a.finished_at > UTC_TIMESTAMP(3) - INTERVAL 24 HOUR
                      AND JSON_CONTAINS_PATH(a.result_json,'one','$.pdf'),CAST(a.id AS CHAR),NULL) exportId
-                FROM chat_messages m LEFT JOIN agent_runs a ON m.run_id=a.id AND m.user_id=a.user_id
+                FROM agent_runs a CROSS JOIN (SELECT 0 n UNION ALL SELECT 1) m
                 LEFT JOIN resume_versions v ON a.version_id=v.id AND a.user_id=v.user_id
                 LEFT JOIN resumes r ON r.id=v.resume_id AND r.user_id=v.user_id
-                WHERE m.conversation_id=? AND m.user_id=? ORDER BY m.id DESC LIMIT 40
+                WHERE a.conversation_id=? AND a.user_id=? AND IF(m.n=0,a.question,a.answer) IS NOT NULL
+                ORDER BY a.id DESC,m.n DESC LIMIT 40
                 """,row.get("id"),uid());
             Collections.reverse(messages);
             row.put("messages",messages);
@@ -97,8 +99,6 @@ public class AssistantController {
     public ApiResponse<?> remove(@PathVariable long id) {
         memory.lockUser();
         memory.lockChat(id);
-        b.db.update("DELETE FROM chat_messages WHERE conversation_id=? AND user_id=?",id,uid());
-        b.db.update("DELETE s FROM agent_steps s JOIN agent_runs r ON s.run_id=r.id WHERE r.user_id=? AND r.conversation_id=?",uid(),id);
         b.db.update("DELETE FROM agent_runs WHERE conversation_id=? AND user_id=? AND task_type='CHAT'",id,uid());
         b.db.update("DELETE FROM conversations WHERE id=? AND user_id=?",id,uid());
         return ok(null);
@@ -140,9 +140,8 @@ public class AssistantController {
                 }
                 if("UPLOAD".equals(v.get("source"))) {
                     var file=b.one("""
-                        SELECT format,payload FROM resume_files f JOIN private_files p
-                        ON f.storage_key=p.storage_key AND f.user_id=p.user_id
-                        WHERE f.user_id=? AND resume_id=? AND kind='SOURCE'
+                        SELECT source_format format,source_file payload FROM resumes
+                        WHERE user_id=? AND id=? AND source_file IS NOT NULL AND status!='ARCHIVED'
                         """,uid(),q.resumeId);
                     scope.put("file",Base64.getEncoder().encodeToString((byte[])file.get("payload")));
                     scope.put("format",file.get("format"));
@@ -157,7 +156,7 @@ public class AssistantController {
         scope.put("allowed_tools",tools);
         scope.put("persist_memory",true);
         scope.put("messages",List.of(q.message));
-        var prefs=b.db.queryForList("SELECT * FROM user_preferences WHERE user_id=?",uid());
+        var prefs=b.db.queryForList("SELECT targets,writing_style,memory_enabled,external_ai_enabled FROM users WHERE id=?",uid());
         if(!prefs.isEmpty()){
             var p=prefs.get(0);
             scope.put("external",Boolean.TRUE.equals(p.get("external_ai_enabled")));
@@ -207,8 +206,7 @@ public class AssistantController {
         // 旧会话只在首次升级时读取最近的问题，主动清除后的 {} 永不回填。
         if(saved.remove("legacy")!=null) {
             var history=b.db.queryForList("""
-                SELECT body FROM chat_messages WHERE conversation_id=? AND user_id=?
-                AND sender='USER' ORDER BY id DESC LIMIT 6
+                SELECT question FROM agent_runs WHERE conversation_id=? AND user_id=? AND question IS NOT NULL ORDER BY id DESC LIMIT 6
                 """,String.class,chat,uid());
             Collections.reverse(history);
             history.add(input.message);
@@ -236,8 +234,9 @@ public class AssistantController {
         return new Started(run,context,policy);
     }
     private void message(long chat,long run,String sender,String body) {
-        b.db.update("INSERT INTO chat_messages(user_id,conversation_id,run_id,sender,body) VALUES(?,?,?,?,?)",
-                uid(),chat,run,sender,body);
+        String column=sender.equals("USER")?"question":"answer";
+        if(b.db.update("UPDATE agent_runs SET "+column+"=? WHERE id=? AND user_id=? AND conversation_id=?",body,run,uid(),chat)!=1)
+            throw missing();
     }
 
     @PostMapping("/conversations/{id}/stream")
@@ -281,9 +280,11 @@ public class AssistantController {
                 }
                 String summary=data.path("summary").asText();
                 b.db.update("""
-                    INSERT INTO agent_steps(run_id,seq,event_type,tool_name,summary) VALUES(?,?,?,?,?)
-                    """,run,data.path("seq").asInt(),event,data.path("tool").asText(null),
-                        b.encode(Map.of("status",data.path("status").asText(),"summary",event.equals("tool_completed")?"":summary,"durationMs",data.path("durationMs").asInt())));
+                    UPDATE agent_runs SET events=JSON_ARRAY_APPEND(events,'$',JSON_OBJECT(
+                        'seq',?,'event',?,'tool',?,'status',?,'summary',?,'durationMs',?))
+                    WHERE id=? AND user_id=? AND status='RUNNING'
+                    """,data.path("seq").asInt(),event,data.path("tool").asText(null),data.path("status").asText(),
+                        event.equals("tool_completed")?"":summary,data.path("durationMs").asInt(),run,uid());
                 if(event.equals("task_completed") || event.equals("error")) {
                     String status=data.path("status").asText();
                     require(Set.of("WAITING_INPUT","SUCCEEDED","FAILED","CANCELLED").contains(status));
@@ -319,18 +320,20 @@ public class AssistantController {
         require(cursor>=0 && id>0);
         var row=b.one("""
             SELECT CAST(a.id AS CHAR) runId,CAST(a.conversation_id AS CHAR) conversationId,a.status,
-              m.body text,IF(a.status='SUCCEEDED' AND r.status!='ARCHIVED'
+              a.answer text,IF(a.status='SUCCEEDED' AND r.status!='ARCHIVED'
               AND a.finished_at > UTC_TIMESTAMP(3) - INTERVAL 24 HOUR
                      AND JSON_CONTAINS_PATH(a.result_json,'one','$.pdf'),CAST(a.id AS CHAR),NULL) resultRef
-            FROM agent_runs a LEFT JOIN chat_messages m ON m.run_id=a.id AND m.user_id=a.user_id AND m.sender='ASSISTANT'
+            FROM agent_runs a
             LEFT JOIN resume_versions v ON a.version_id=v.id AND v.user_id=a.user_id
             LEFT JOIN resumes r ON r.id=v.resume_id AND r.user_id=v.user_id
             WHERE a.id=? AND a.user_id=? AND a.task_type='CHAT' AND a.conversation_id IS NOT NULL
             """,id,uid());
         row.put("events",b.db.queryForList("""
-            SELECT s.seq,s.event_type event,s.tool_name tool,
-              IF(s.event_type='tool_completed','',s.summary->>'$.summary') summary,s.summary->>'$.status' status
-            FROM agent_steps s JOIN agent_runs a ON a.id=s.run_id WHERE a.user_id=? AND a.id=? AND s.seq>?
+            SELECT s.seq,s.event,s.tool,s.summary,s.status
+            FROM agent_runs a JOIN JSON_TABLE(a.events,'$[*]' COLUMNS(
+                seq INT PATH '$.seq',event VARCHAR(32) PATH '$.event',tool VARCHAR(64) PATH '$.tool',
+                summary TEXT PATH '$.summary',status VARCHAR(32) PATH '$.status')) s ON TRUE
+            WHERE a.user_id=? AND a.id=? AND s.seq>?
             ORDER BY s.seq LIMIT 64
             """,uid(),id,cursor));
         return ok(row);

@@ -10,14 +10,14 @@ public final class MatchContext {
     private MatchContext() {}
     public static Map<String,Object> policy(Business b) {
         return b.one("""
-            SELECT id,version,skill_weight,project_weight,experience_weight,education_weight,major_weight
-            FROM matching_policies WHERE active=1
+            SELECT id,version,CAST(payload->>'$[0]' AS DECIMAL(5,2)) skill_weight, CAST(payload->>'$[1]' AS DECIMAL(5,2)) project_weight, CAST(payload->>'$[2]' AS DECIMAL(5,2)) experience_weight, CAST(payload->>'$[3]' AS DECIMAL(5,2)) education_weight, CAST(payload->>'$[4]' AS DECIMAL(5,2)) major_weight
+            FROM config_versions WHERE kind='POLICY' AND enabled=1
             """);
     }
     public static Map<String,Object> inputs(Business b,Map<String,Object> policy) {
         var dictionary=new TreeMap<String,List<String>>();
         b.db.query("""
-            SELECT canonical_name,alias_norm FROM skills s JOIN skill_aliases a ON a.skill_id=s.id
+            SELECT canonical_name,alias_norm FROM skills s JOIN JSON_TABLE(s.aliases,'$[*]' COLUMNS(alias_norm VARCHAR(100) PATH '$')) a ON TRUE
             WHERE enabled=1 ORDER BY canonical_name,alias_norm
             """,(org.springframework.jdbc.core.RowCallbackHandler)rs->
                 dictionary.computeIfAbsent(rs.getString(1),k->new ArrayList<>()).add(rs.getString(2)));

@@ -25,7 +25,7 @@ class UploadsTests {
         return new MockMultipartFile("file","简历.docx","application/zip",bytes.toByteArray());
     }
     @Test void verifyDocumentStructure() throws Exception {
-        var files=new Uploads(null);
+        var files=new Uploads();
         assertThat(files.source(docx("""
             <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
             <w:body><w:p><w:r><w:t>中文简历</w:t></w:r></w:p></w:body></w:document>

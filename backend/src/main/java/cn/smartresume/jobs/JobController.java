@@ -73,11 +73,10 @@ public class JobController {
             if (b.db.update("""
                 UPDATE jobs SET title=?,description=?,company=?,city=?,salary=?,industry=?,scale=?,education=?,
                   experience_months=?,majors=?,status=COALESCE(?,status),revision=revision+1
-                WHERE id=? AND visibility=? AND (owner_id IS NULL OR owner_id=?) AND revision=?
+                WHERE id=? AND (demo_key IS NULL OR demo_key LIKE 'boss:%') AND visibility=? AND (owner_id IS NULL OR owner_id=?) AND revision=?
                 """,j.title,j.description,j.company,j.city,j.salary,j.industry,j.scale,j.degree,j.experienceMonths,
                     b.encode(j.majors==null?List.of():j.majors),admin && j.status==null ? null : status,
                     id,visibility,uid(),j.revision)!=1) throw stale();
-            b.db.update("DELETE FROM job_skills WHERE job_id=?",id);
         }
         var required=new LinkedHashMap<Long,Boolean>();
         for (boolean must:List.of(true,false)) {
@@ -85,20 +84,20 @@ public class JobController {
             if(names==null) continue;
             for(String skill:names) {
                 var ids=b.db.queryForList("""
-                    SELECT s.id FROM skills s JOIN skill_aliases a ON s.id=a.skill_id
-                    WHERE s.enabled=1 AND a.alias_norm=?
+                    SELECT id FROM skills WHERE enabled=1 AND ? MEMBER OF (aliases)
                     """,Long.class,AdminController.normalize(skill));
                 if(ids.isEmpty()) throw new Problem(400,"UNKNOWN_SKILL","请先在技能词典中启用所填技能");
                 required.putIfAbsent(ids.get(0),must);
             }
         }
-        for(var entry:required.entrySet())
-            b.db.update("INSERT INTO job_skills(job_id,skill_id,required_skill) VALUES(?,?,?)",id,entry.getKey(),entry.getValue());
+        List<Long> mustHave=new ArrayList<>(),bonus=new ArrayList<>();
+        required.forEach((key,must)->(must?mustHave:bonus).add(key));
+        b.db.update("UPDATE jobs SET required_ids=?,bonus_ids=? WHERE id=?",b.encode(mustHave),b.encode(bonus),id);
         if (admin) b.audit("SAVE","JOB",id);
         return detail(id,admin);
     }
     private void check(long id,boolean admin) {
-        b.one("SELECT id FROM jobs WHERE id=? AND visibility=? AND (owner_id IS NULL OR (owner_id=? AND status='PUBLISHED')) FOR UPDATE",
+        b.one("SELECT id FROM jobs WHERE id=? AND (demo_key IS NULL OR demo_key LIKE 'boss:%') AND visibility=? AND (owner_id IS NULL OR (owner_id=? AND status='PUBLISHED')) FOR UPDATE",
                 id,admin?"PUBLIC":"PRIVATE",uid());
     }
     @PostMapping("/jobs/private") @Transactional
@@ -108,7 +107,7 @@ public class JobController {
     @DeleteMapping("/jobs/private/{id}") @Transactional
     public ApiResponse<?> remove(@PathVariable long id,@RequestParam int revision) {
         check(id,false);
-        if (b.db.update("UPDATE jobs SET status='ARCHIVED',revision=revision+1 WHERE id=? AND owner_id=? AND revision=?",
+        if (b.db.update("UPDATE jobs SET status='ARCHIVED',revision=revision+1 WHERE id=? AND (demo_key IS NULL OR demo_key LIKE 'boss:%') AND owner_id=? AND revision=?",
                 id,uid(),revision)!=1) throw stale();
         return ok(null);
     }
@@ -119,20 +118,66 @@ public class JobController {
     @PutMapping("/admin/jobs/{id}/status") @Transactional
     public ApiResponse<?> change(@PathVariable long id,@Valid @RequestBody Publish input) {
         check(id,true);
-        if (b.db.update("UPDATE jobs SET status=?,revision=revision+1 WHERE id=? AND visibility='PUBLIC' AND revision=?",
+        if (b.db.update("UPDATE jobs SET status=?,revision=revision+1 WHERE id=? AND (demo_key IS NULL OR demo_key LIKE 'boss:%') AND visibility='PUBLIC' AND revision=?",
                 input.status.name(),id,input.revision)!=1) throw stale();
         b.audit(input.status.name(),"JOB",id);
         return detail(id,true);
     }
     @PutMapping("/jobs/{id}/favorite") @Transactional
     public ApiResponse<?> favorite(@PathVariable long id) {
-        b.one("SELECT id FROM jobs WHERE id=? AND status='PUBLISHED' AND visibility='PUBLIC' FOR SHARE",id);
-        b.db.update("INSERT INTO job_favorites(user_id,job_id) VALUES(?,?) ON DUPLICATE KEY UPDATE job_id=?",uid(),id,id);
+        b.one("SELECT id FROM jobs WHERE id=? AND (demo_key IS NULL OR demo_key LIKE 'boss:%') AND status='PUBLISHED' AND visibility='PUBLIC' FOR SHARE",id);
+        b.db.update("INSERT INTO job_tracker(user_id,job_id) VALUES(?,?) ON DUPLICATE KEY UPDATE favorite=1",uid(),id);
         return ok(null);
     }
-    @DeleteMapping("/jobs/{id}/favorite")
+    @DeleteMapping("/jobs/{id}/favorite") @Transactional
     public ApiResponse<?> unfavorite(@PathVariable long id) {
-        b.db.update("DELETE FROM job_favorites WHERE user_id=? AND job_id=?",uid(),id);
+        b.db.update("UPDATE job_tracker SET favorite=0 WHERE user_id=? AND job_id=?",uid(),id);
+        prune(id);
+        return ok(null);
+    }
+
+    enum Stage { SAVED,CONTACTED,APPLIED,REPLIED,INTERVIEW,CLOSED }
+    record Tracking(@NotNull Stage stage,
+            @Size(max=255) @Pattern(regexp="https://www[.]zhipin[.]com/job_detail/[a-zA-Z0-9_~-]{1,128}[.]html") String sourceUrl,
+            @Size(max=500) String note,@Positive Long versionId) {}
+
+    @PutMapping("/jobs/{id}/tracking") @Transactional
+    public ApiResponse<?> track(@PathVariable long id,@Valid @RequestBody Tracking input) {
+        b.one("""
+            SELECT id FROM jobs WHERE id=? AND (demo_key IS NULL OR demo_key LIKE 'boss:%') AND status='PUBLISHED'
+            AND (visibility='PUBLIC' OR owner_id=?) FOR SHARE
+            """,id,uid());
+        if(input.versionId!=null)
+            b.one("""
+                SELECT v.id FROM resume_versions v JOIN resumes r ON r.id=v.resume_id AND r.user_id=v.user_id
+                WHERE v.id=? AND v.user_id=? AND r.status!='ARCHIVED' FOR SHARE
+                """,input.versionId,uid());
+        b.db.update("""
+            INSERT INTO job_tracker(user_id,job_id,favorite,stage,source_url,note,version_id)
+            VALUES(?,?,0,?,?,?,?) AS n ON DUPLICATE KEY UPDATE stage=n.stage,source_url=n.source_url,
+              note=n.note,version_id=n.version_id
+            """,uid(),id,input.stage.name(),input.sourceUrl,input.note,input.versionId);
+        return ok(null);
+    }
+
+    @GetMapping("/tracking")
+    public ApiResponse<?> tracking() {
+        return ok(b.db.queryForList("""
+            SELECT CAST(t.job_id AS CHAR) jobId,t.stage,t.source_url sourceUrl,t.note,CAST(t.version_id AS CHAR) versionId,
+              j.title,j.company,j.status,DATE_FORMAT(t.updated_at,'%Y-%m-%dT%H:%i:%s.%fZ') updatedAt
+            FROM job_tracker t JOIN jobs j ON j.id=t.job_id
+            WHERE (j.demo_key IS NULL OR j.demo_key LIKE 'boss:%') AND t.user_id=? AND t.stage IS NOT NULL AND (j.visibility='PUBLIC' OR j.owner_id=t.user_id)
+            ORDER BY t.updated_at DESC,t.job_id DESC
+            """,uid()));
+    }
+
+    private void prune(long id) {
+        b.db.update("DELETE FROM job_tracker WHERE user_id=? AND job_id=? AND favorite=0 AND stage IS NULL",uid(),id);
+    }
+    @DeleteMapping("/jobs/{id}/tracking") @Transactional
+    public ApiResponse<?> untrack(@PathVariable long id) {
+        b.db.update("UPDATE job_tracker SET stage=NULL,source_url=NULL,note=NULL,version_id=NULL WHERE user_id=? AND job_id=?",uid(),id);
+        prune(id);
         return ok(null);
     }
 }

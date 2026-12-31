@@ -213,7 +213,7 @@ def flow(user, other):
     assert "issues" in diagnosis
     print("PASS 编辑、诊断与知识引用", len(diagnosis["citations"]), flush=True)
     jobs = request(user, "GET", "jobs?size=50")["items"]
-    job = next(j for j in jobs if j["title"].startswith("Java") and j["city"] == "杭州")
+    job = next(j for j in jobs if j["title"].startswith("Java") and j["city"] == "深圳" and j.get("bossKey"))
     target = {"jobId": job["id"], "revision": job["revision"]}
     result = request(user, "POST", "matches", json={**snapshot, **target})
     score = result["result"]

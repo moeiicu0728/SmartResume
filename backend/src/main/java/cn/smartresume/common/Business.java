@@ -39,7 +39,7 @@ public class Business {
         return Objects.requireNonNull(keys.getKey()).longValue();
     }
     public void audit(String action,String target,long id) {
-        db.update("INSERT INTO admin_audit_logs(actor_id,action,target_type,target_id,trace_id,result_code) VALUES(?,?,?,?,?,'OK')",
+        db.update("INSERT INTO activity_logs(kind,actor_id,operation,target_type,target_id,trace_id,result_code) VALUES('ADMIN',?,?,?,?,?,'OK')",
                 uid(),action,target,Long.toString(id),MDC.get("traceId"));
     }
 }

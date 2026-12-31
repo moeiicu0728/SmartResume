@@ -11,7 +11,7 @@ using System.Security.Cryptography;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly:System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.2.2.0")]
 [assembly:System.Reflection.AssemblyProduct("SmartResume")]
 [assembly:System.Reflection.AssemblyTitle("智历 SmartResume")]
 
@@ -129,7 +129,74 @@ class DesktopWindow : Form {
         core.Settings.IsPasswordAutosaveEnabled = false;
         core.Settings.IsGeneralAutofillEnabled = false;
         core.Settings.AreDevToolsEnabled = false;
-        core.NewWindowRequested += (s,e)=>{e.Handled=true;};
+        // 仅允许跟进页唤起固定的本地程序。任何收件人和发送确认都在独立终端输入。
+        string geek = Environment.GetEnvironmentVariable("SMARTRESUME_GEEK_EXE");
+        if (!String.IsNullOrEmpty(geek) && System.Text.RegularExpressions.Regex.IsMatch(geek,@"\A[A-Za-z]:\\") &&
+            String.Equals(Path.GetFileName(geek),"geek.exe",StringComparison.OrdinalIgnoreCase) && File.Exists(geek)) {
+            await core.AddScriptToExecuteOnDocumentCreatedAsync("window.smartResumeBoss=true");
+            Process panel = null;
+            core.WebMessageReceived += (s,e)=>{
+                if(e.Source.Split('?','#')[0]!=origin+"tracking" || e.WebMessageAsJson!="\"boss-follow\"") return;
+                if(panel!=null && !panel.HasExited) { MessageBox.Show("请先完成已打开的本地会话。"); return; }
+                if(MessageBox.Show("即将打开本机第三方工具，请核对程序路径。\r\n"+geek,
+                    "BOSS 直聘",MessageBoxButtons.OKCancel)!=DialogResult.OK) return;
+                var start = new ProcessStartInfo(Path.Combine(Root,"python","python.exe"),"-I -B -X utf8 boss_follow.py");
+                start.WorkingDirectory=Root;
+                start.UseShellExecute=false;
+                start.EnvironmentVariables.Clear();
+                foreach(var key in new[]{"SystemRoot","WINDIR","USERPROFILE","TEMP","TMP","APPDATA","LOCALAPPDATA","ProgramData","SystemDrive"})
+                    start.EnvironmentVariables[key]=Environment.GetEnvironmentVariable(key);
+                start.EnvironmentVariables["PATH"]=Environment.SystemDirectory;
+                start.EnvironmentVariables["SMARTRESUME_GEEK_EXE"]=geek;
+                try { panel=Process.Start(start); }
+                catch(System.ComponentModel.Win32Exception) { MessageBox.Show("未能打开本地工具。"); }
+            };
+        }
+        string boss = Environment.GetEnvironmentVariable("SMARTRESUME_BOSS_EXE");
+        if (!String.IsNullOrEmpty(boss) && System.Text.RegularExpressions.Regex.IsMatch(boss,@"\A[A-Za-z]:\\") &&
+            String.Equals(Path.GetFileName(boss),"boss.exe",StringComparison.OrdinalIgnoreCase) && File.Exists(boss)) {
+            await core.AddScriptToExecuteOnDocumentCreatedAsync("window.smartResumeSearch=true");
+            bool searching=false;
+            core.WebMessageReceived += async (s,e)=>{
+                if(searching || e.Source.Split('?','#')[0]!=origin+"jobs") return;
+                string msg;
+                try { msg=e.TryGetWebMessageAsString(); } catch(ArgumentException) { return; }
+                if(msg==null || !msg.StartsWith("search:",StringComparison.Ordinal)) return;
+                string query=msg.Substring(7);
+                if(!System.Text.RegularExpressions.Regex.IsMatch(query,@"\A[\w][\w .+#/-]{0,39}\z")) return;
+                searching=true;
+                string reply="{\"failed\":true}";
+                try {
+                    if(MessageBox.Show("仅发送以下职位关键词至 BOSS 直聘，确认调用本地工具？\r\n"+query+"\r\n"+boss,
+                        "搜索职位",MessageBoxButtons.OKCancel)==DialogResult.OK) {
+                        var cmd=new ProcessStartInfo(Path.Combine(Root,"python","python.exe"),"-I -B -X utf8 boss_search.py \""+query+"\"");
+                        cmd.WorkingDirectory=Root;
+                        cmd.UseShellExecute=false;
+                        cmd.CreateNoWindow=true;
+                        cmd.RedirectStandardOutput=true;
+                        cmd.EnvironmentVariables.Clear();
+                        foreach(var key in new[]{"SystemRoot","WINDIR","USERPROFILE","TEMP","TMP","APPDATA","LOCALAPPDATA","ProgramData","SystemDrive"})
+                            cmd.EnvironmentVariables[key]=Environment.GetEnvironmentVariable(key);
+                        cmd.EnvironmentVariables["PATH"]=Environment.SystemDirectory;
+                        cmd.EnvironmentVariables["SMARTRESUME_BOSS_EXE"]=boss;
+                        cmd.EnvironmentVariables["PYTHONUTF8"]="1";
+                        using(var proc=Process.Start(cmd)) {
+                            string output=await proc.StandardOutput.ReadToEndAsync();
+                            if(output.StartsWith("{")) reply=output;
+                        }
+                    } else reply="{\"cancelled\":true}";
+                } catch(Exception) { /* 不转发第三方诊断或凭据 */ }
+                finally { searching=false; }
+                if(!closing && core.Source==e.Source) core.PostWebMessageAsJson(reply);
+            };
+        }
+        core.NewWindowRequested += (s,e)=>{
+            e.Handled=true;
+            if(!e.IsUserInitiated || !System.Text.RegularExpressions.Regex.IsMatch(e.Uri,
+                @"\Ahttps://www[.]zhipin[.]com/(web/geek/chat|web/geek/job\?query=[A-Za-z0-9%._~-]{1,500}|job_detail/[a-zA-Z0-9_~-]{1,128}[.]html)\z")) return;
+            try { Process.Start(new ProcessStartInfo(e.Uri){UseShellExecute=true}); }
+            catch (System.ComponentModel.Win32Exception) { MessageBox.Show("请设置默认浏览器后重试。"); }
+        };
         core.NavigationStarting += (s,e)=>{if(!e.Uri.StartsWith(origin,StringComparison.Ordinal))e.Cancel=true;};
         core.NavigationCompleted += (s,e)=>{
             if(!e.IsSuccess) {Failed("工作台加载失败，请重新启动。");return;}

@@ -43,7 +43,7 @@ public class PersonalModels {
         catch (RuntimeException e) { throw new Problem(409,"KEY_INVALID","请重新填写 API Key 并保存"); }
     }
     public Map<String,Object> status() {
-        var rows=b.db.queryForList("SELECT provider,model_name FROM user_chat_models WHERE user_id=?",uid());
+        var rows=b.db.queryForList("SELECT provider,model_name FROM users WHERE id=? AND encrypted_key IS NOT NULL",uid());
         var out=new HashMap<String,Object>();
         out.put("configured",!rows.isEmpty());
         if(!rows.isEmpty()) {
@@ -51,11 +51,11 @@ public class PersonalModels {
             out.put("model",rows.get(0).get("model_name"));
         }
         out.put("authorized",Boolean.TRUE.equals(b.db.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM user_preferences WHERE user_id=? AND external_ai_enabled=1)",Boolean.class,uid())));
+                "SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND external_ai_enabled=1)",Boolean.class,uid())));
         return out;
     }
     public Connection current() {
-        var rows=b.db.queryForList("SELECT provider,model_name,encrypted_key FROM user_chat_models WHERE user_id=?",uid());
+        var rows=b.db.queryForList("SELECT provider,model_name,encrypted_key FROM users WHERE id=? AND encrypted_key IS NOT NULL",uid());
         if(rows.isEmpty()) return null;
         var row=rows.get(0);
         Provider provider=Provider.valueOf((String)row.get("provider"));
@@ -64,18 +64,11 @@ public class PersonalModels {
     @Transactional
     public void save(Connection c,boolean authorized) {
         b.db.update("""
-            INSERT INTO user_preferences(user_id,targets,writing_style,external_ai_enabled)
-            VALUES(?,JSON_OBJECT('roles',JSON_ARRAY(),'cities',JSON_ARRAY()),'专业简洁',?) AS incoming
-            ON DUPLICATE KEY UPDATE external_ai_enabled=incoming.external_ai_enabled
-            """,uid(),authorized);
-        b.db.update("""
-            INSERT INTO user_chat_models(user_id,provider,model_name,encrypted_key) VALUES(?,?,?,?) AS incoming
-            ON DUPLICATE KEY UPDATE provider=incoming.provider,model_name=incoming.model_name,encrypted_key=incoming.encrypted_key
-            """,uid(),c.provider.name(),c.model,encrypt(uid(),c));
+            UPDATE users SET external_ai_enabled=?,provider=?,model_name=?,encrypted_key=? WHERE id=?
+            """,authorized,c.provider.name(),c.model,encrypt(uid(),c),uid());
     }
     @Transactional
     public void delete() {
-        b.db.update("UPDATE user_preferences SET external_ai_enabled=0 WHERE user_id=?",uid());
-        b.db.update("DELETE FROM user_chat_models WHERE user_id=?",uid());
+        b.db.update("UPDATE users SET external_ai_enabled=0,provider=NULL,model_name=NULL,encrypted_key=NULL WHERE id=?",uid());
     }
 }

@@ -10,14 +10,12 @@ export const userNavigation: NavItem[][] = [
     { title: '我的简历', path: '/resumes', icon: Files },
   ],
   [
-    { title: 'AI 简历诊断', path: '/diagnosis', icon: ScanText },
-    { title: 'AI 简历润色', path: '/polish', icon: WandSparkles },
     { title: '岗位匹配', path: '/match', icon: Target },
-    { title: '岗位推荐', path: '/jobs', icon: BriefcaseBusiness },
-    { title: '智能求职助手', path: '/assistant', icon: MessageCircleMore },
+    { title: '岗位列表', path: '/jobs', icon: BriefcaseBusiness },
+    { title: '投递跟进', path: '/tracking', icon: ClipboardList },
+    { title: '求职助手', path: '/assistant', icon: MessageCircleMore },
   ],
   [
-    { title: '历史记录', path: '/history', icon: History },
     { title: '个人设置', path: '/settings', icon: Settings2 },
   ],
 ]
@@ -40,6 +38,9 @@ export const adminNavigation: NavItem[][] = [
 ]
 
 export const additionalPages: NavItem[] = [
+  { title: 'AI 简历诊断', path: '/diagnosis', icon: ScanText },
+  { title: 'AI 简历润色', path: '/polish', icon: WandSparkles },
+  { title: '历史记录', path: '/history', icon: History },
   { title: '在线简历编辑器', path: '/resumes/:id/edit', icon: ListChecks },
   { title: '岗位匹配报告', path: '/reports/:id', icon: Target },
   { title: '系统状态', path: '/status', icon: Activity },

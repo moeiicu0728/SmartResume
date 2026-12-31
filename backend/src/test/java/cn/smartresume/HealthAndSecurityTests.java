@@ -32,7 +32,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
+@SpringBootTest(properties="catalog.bootstrap=false")
 @AutoConfigureMockMvc
 class HealthAndSecurityTests {
     private static final String SECRET = UUID.randomUUID() + "-" + UUID.randomUUID();

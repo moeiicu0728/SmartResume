@@ -46,7 +46,7 @@ def check(project):
     assert sql("SELECT VERSION()").startswith("8.")
     assert (
         sql("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()", schema)
-        == "27"
+        == "12"
     )
     with isolated() as name:
         sql((DB / "001_init.sql").read_bytes(), name)
@@ -66,8 +66,11 @@ def check(project):
             sql("SELECT title,category FROM knowledge_documents", name) == "合成条目\t简历写作规范"
         )
         sql((DB / "repair/003_charset.sql").read_bytes(), name)
+        print("PASS V1→V2→V3→V4，中文默认值", flush=True)
+    with isolated() as name:
+        sql((DB / "005_core.sql").read_bytes(), name)
         assert sql((DB / "tests/constraints.sql").read_bytes(), name) == "9\tPASS"
-        print("PASS V1→V2→V3→V4，中文默认值和 9 项约束", flush=True)
+        print("PASS V5 空库与 9 项约束", flush=True)
         user = read_env(project.config)["MYSQL_USER"]
         assert re.fullmatch("[a-z][a-z0-9_]{0,31}", user)
         grants = sql(f"SHOW GRANTS FOR '{user}'@'%'")
@@ -109,7 +112,7 @@ def check(project):
             again = bootstrap()
             assert again.returncode != 0 and "已有管理员".encode() in again.stdout + again.stderr
             assert (
-                sql("SELECT COUNT(*) FROM admin_audit_logs WHERE action='BOOTSTRAP'", name) == "1"
+                sql("SELECT COUNT(*) FROM activity_logs WHERE kind='ADMIN' AND operation='BOOTSTRAP'", name) == "1"
             )
             print("PASS 最小化数据库权限、首次管理员引导、拒绝重复引导", flush=True)
         finally:
@@ -132,7 +135,9 @@ def check(project):
         assert all(re.fullmatch("[a-z_]+", t) for t in tables)
         counts = " UNION ALL ".join(f"SELECT '{t}',COUNT(*) FROM {t}" for t in tables)
         assert sql(counts, schema) == sql(counts, copy)
-        verify = "SELECT storage_key,SHA2(payload,256) FROM private_files ORDER BY storage_key"
+        verify = ("SELECT 'cv' k,id,SHA2(source_file,256) h FROM resumes WHERE source_file IS NOT NULL "
+            "UNION ALL SELECT 'avatar',id,SHA2(avatar,256) FROM users WHERE avatar IS NOT NULL "
+            "UNION ALL SELECT 'doc',id,SHA2(payload,256) FROM knowledge_documents ORDER BY k,id")
         assert sql(verify, schema) == sql(verify, copy)
         print(f"PASS 逻辑备份恢复到独立库，{len(tables)} 张表计数与私有附件摘要一致", flush=True)
 

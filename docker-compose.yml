@@ -22,13 +22,10 @@ services:
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--default-time-zone=+00:00"]
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./database/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
-      - ./database/002_business.sql:/docker-entrypoint-initdb.d/002_business.sql:ro
-      - ./database/003_knowledge.sql:/docker-entrypoint-initdb.d/003_knowledge.sql:ro
-      - ./database/004_personal_models.sql:/docker-entrypoint-initdb.d/004_personal_models.sql:ro
+      - ./database/005_core.sql:/docker-entrypoint-initdb.d/005_core.sql:ro
       - ./deploy/mysql/004_permissions.sh:/docker-entrypoint-initdb.d/004_permissions.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h127.0.0.1 -u\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -Nse 'SELECT version FROM schema_versions WHERE version=4' | grep -qx 4"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h127.0.0.1 -u\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -Nse 'SELECT version FROM schema_versions WHERE version=5' | grep -qx 5"]
       interval: 5s
       timeout: 4s
       retries: 20

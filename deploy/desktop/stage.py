@@ -54,9 +54,11 @@ copy(BUILD/"backend/target/smart-resume.jar")
 copy(BUILD/"frontend/dist","web")
 copy(ROOT/"knowledge/examples","knowledge/examples")
 copy(ROOT/"ai-service/app")
-for sql in sorted((ROOT/"database").glob("0*.sql")):
-    copy(sql,"database/"+sql.name)
-for script in ("local_mysql","dev","seed_knowledge"):
+for sql in ("005_core.sql","upgrade/004_to_005.sql"):
+    copy(ROOT/"database"/sql,"database/"+sql)
+for script in ("local_mysql","dev","seed_knowledge","upgrade_core"):
     copy(ROOT/f"deploy/scripts/{script}.py",f"deploy/scripts/{script}.py")
 copy(ROOT/"deploy/desktop/desktop.py")
+copy(ROOT/"deploy/desktop/boss_follow.py")
+copy(ROOT/"deploy/desktop/boss_search.py")
 print("桌面运行目录已就绪",flush=True)

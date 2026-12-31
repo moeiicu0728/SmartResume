@@ -5,6 +5,6 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface SchemaMapper {
-    @Select("SELECT COUNT(*) FROM schema_versions WHERE version = 3")
+    @Select("SELECT COUNT(*) FROM schema_versions WHERE version = 5")
     int baselineInstalled();
 }

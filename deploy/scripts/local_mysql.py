@@ -84,7 +84,7 @@ def main(argv=None, *, desktop=None):
             input=sql.encode(),
             capture_output=True,
             env={**os.environ, "MYSQL_PWD": root_pwd},
-            timeout=25,
+            timeout=180 if desktop else 25,
         )
         if result.returncode:
             raise RuntimeError("数据库请求失败，请检查实例日志和 .env。")
@@ -103,7 +103,7 @@ def main(argv=None, *, desktop=None):
 
     def status():
         verify()
-        if query("SELECT COUNT(*) FROM schema_versions WHERE version=1;", True) != "1":
+        if query("SELECT 1 FROM schema_versions WHERE version IN (1,5) LIMIT 1;", True) != "1":
             fail("缺少 schema_versions 基线记录。")
         tables = query(
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE();",
@@ -116,12 +116,21 @@ def main(argv=None, *, desktop=None):
             fail("未发现本项目独立实例的 PID 文件。")
         if args.action == "migrate":
             status()
-            if query("SELECT MAX(version) FROM schema_versions", True) == "1":
-                query((ROOT / "database/002_business.sql").read_text("utf-8"), True)
-            if query("SELECT MAX(version) FROM schema_versions", True) == "2":
-                query((ROOT / "database/003_knowledge.sql").read_text("utf-8"), True)
-            if query("SELECT MAX(version) FROM schema_versions", True) == "3":
-                query((ROOT / "database/004_personal_models.sql").read_text("utf-8"), True)
+            version = query("SELECT MAX(version) FROM schema_versions", True)
+            if version == "4" and desktop:
+                # 桌面版保留原库，另建副本。重复启动只读取已完成迁移的副本。
+                from upgrade_core import render
+                target = "smart_resume_desktop_v5"
+                exists = query(f"SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='{target}'")
+                if exists == "0":
+                    query(render(database,target))
+                if query(f"SELECT MAX(version) FROM {target}.schema_versions") != "5":
+                    fail("桌面升级未完成，旧库已保留。请检查新库。")
+                escaped = target.replace("_", r"\_")
+                query(f"GRANT SELECT,INSERT,UPDATE,DELETE ON `{escaped}`.* TO '{user}'@'localhost'")
+                return target
+            if version != "5":
+                fail("当前为旧版数据库，请先按 docs/数据库设计.md 将旧库复制至新的 V5 库。未改动旧库。")
             status()
             return
         if args.action == "status":
@@ -228,10 +237,7 @@ def main(argv=None, *, desktop=None):
         else:
             fail("未能确认独立实例启动，请查看 .local/mysql8/mysql.log。")
         if first:
-            query((ROOT / "database/001_init.sql").read_text(encoding="utf-8"), True)
-            query((ROOT / "database/002_business.sql").read_text("utf-8"), True)
-            query((ROOT / "database/003_knowledge.sql").read_text("utf-8"), True)
-            query((ROOT / "database/004_personal_models.sql").read_text("utf-8"), True)
+            query((ROOT / "database/005_core.sql").read_text("utf-8"), True)
         status()
     except BaseException:
         if process and process.poll() is None:

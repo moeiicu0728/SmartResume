@@ -4,7 +4,7 @@ import { Bell, BellDot, CheckCheck, ChevronDown, CircleHelp, FileText, LogOut, M
   ArrowRight, Activity, LogIn, ArrowUpRight } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspace } from '../../stores/workspace'
-import { adminNavigation, userNavigation } from '../../navigation'
+import { additionalPages, adminNavigation, userNavigation } from '../../navigation'
 import { confirmAction, notify } from '../../composables/feedback'
 import { relativeTime } from '../../utils/format'
 import type { Notification } from '../../types/platform'
@@ -29,7 +29,7 @@ const profileLabel = computed(() => user.value.displayName.slice(0, 1))
 const activePath = computed(() => route.path.startsWith('/reports/') ? '/match' : route.path)
 const matches = computed(() => {
   const all = [
-    ...userNavigation.flat(),
+    ...userNavigation.flat(), ...additionalPages.filter(item=>!item.path.includes(':')),
     ...workspace.data.resumes.map(r => ({ title: r.title, path: '/resumes/' + r.id + '/edit', icon: FileText })),
     ...workspace.data.jobs.map(j => ({ title: j.title + ' · ' + j.company, path: '/match?job=' + j.id, icon: Search })),
     ...(workspace.admin ? adminNavigation.flat() : []),

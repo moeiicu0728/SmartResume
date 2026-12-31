@@ -48,11 +48,14 @@ try {
     $d = "$build\image"
     & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /win32icon:.local\desk\mark.ico /utf8output /target:winexe /platform:x64 /codepage:65001 /optimize+ "/out:$d\SmartResume.exe" /r:System.Security.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll "/r:$d\Microsoft.Web.WebView2.Core.dll" "/r:$d\Microsoft.Web.WebView2.WinForms.dll" deploy\desktop\SmartResume.cs
     Assert-BuildStep
+    & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 /codepage:65001 /optimize+ "/out:$d\boss.exe" /r:System.Drawing.dll /r:System.Windows.Forms.dll "/r:$d\Microsoft.Web.WebView2.Core.dll" "/r:$d\Microsoft.Web.WebView2.WinForms.dll" deploy\desktop\BossCli.cs
+    Assert-BuildStep
+    Copy-Item deploy\desktop\Boss-Login.cmd $d
     python -X utf8 deploy/desktop/smoke.py $d
     Assert-BuildStep
     & "$build\nsis\nsis-3.13\makensis.exe" /INPUTCHARSET UTF8 /V3 deploy\desktop\setup.nsi
     Assert-BuildStep
-    $file = Get-Item "$build\SmartResume-1.1.0-Windows-x64-Setup.exe"
+    $file = Get-Item "$build\SmartResume-1.2.2-Windows-x64-Setup.exe"
     $out = New-Item -ItemType Directory -Path output/releases -Force
     Copy-Item $file.FullName $out.FullName
     "$((Get-FileHash $file.FullName).Hash.ToLowerInvariant())  $($file.Name)" |

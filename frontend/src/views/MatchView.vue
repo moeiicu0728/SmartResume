@@ -44,9 +44,9 @@ const busy = ref(false)
 const title = ref('')
 const company = ref('')
 const description = ref('')
-const recommended = computed(() => resume.value && valid.value ? workspace.recommendations(selected.value) : [])
+const recommended = computed(() => resume.value && valid.value ? workspace.recommendations(selected.value).filter(row=>row.job.bossKey) : [])
 const jobs = computed(() => {
-  const all = workspace.data.jobs
+  const all = workspace.data.jobs.filter(j=>j.private || j.bossKey)
   const priority = new Set(recommended.value.map(r=>r.job.id))
   const list = [...all.filter(j=>j.private), ...recommended.value.map(r=>r.job), ...all.filter(j=>!j.private && !priority.has(j.id))]
   const text = keyword.value.trim().toLowerCase()
@@ -101,7 +101,7 @@ async function run() {
         <RouterLink class="text-btn" :to="'/resumes/' + selected + '/edit'">编辑简历<ArrowRight /></RouterLink>
       </section>
       <ResumeEmpty v-if="mockMode && !valid" :resume="resume" />
-      <div v-else-if="!custom && old" class="notice warn spread">当前选中历史版本，请切换到最新版本分析。<button class="text-btn" @click="selectLatest">切换版本</button></div>
+      <div v-else-if="!custom && resume && old" class="notice warn spread">当前选中历史版本，请切换到最新版本分析。<button class="text-btn" @click="selectLatest">切换版本</button></div>
       <div v-else class="match-layout" :class="{ custom }">
         <section class="card padded choose-area">
           <div class="tabs">
@@ -145,7 +145,11 @@ async function run() {
           <JobDetails v-else-if="chosen" :job="chosen" />
           <EmptyState v-else title="请选择一个岗位" :icon="Target" text="从列表选择，或直接粘贴岗位要求。" />
           <div class="run-box stack">
-            <div v-if="!mockMode && !custom && chosen?.private" class="actions"><UiButton @click="form(true)">编辑私人岗位</UiButton><UiButton @click="remove">移除</UiButton></div>
+            <div v-if="!mockMode && !custom && chosen" class="actions">
+              <RouterLink class="btn btn-soft" :to="{path:'/tracking',query:{job:chosen.id,version:version?.id}}">跟进岗位</RouterLink>
+              <UiButton v-if="chosen.private" @click="form(true)">编辑私人岗位</UiButton>
+              <UiButton v-if="chosen.private" @click="remove">移除</UiButton>
+            </div>
             <p v-if="!mockMode && !custom" class="helper">匹配使用本地向量模型，按岗位明确要求计算五维得分，同时提供关键词和语义基线。</p>
             <RouterLink v-if="!custom && !valid" class="btn btn-primary" :to="resume ? '/resumes/'+selected+'/edit' : '/resumes'">先完善简历</RouterLink>
             <UiButton v-else :busy="busy" variant="primary" size="lg" :icon="Target" :disabled="!canStart" @click="run">

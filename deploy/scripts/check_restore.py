@@ -50,10 +50,12 @@ def snapshot(root: Path, name: str):
     return {
         "表计数": counts,
         "附件摘要": sql(
-            "SELECT storage_key,SHA2(payload,256) FROM private_files ORDER BY storage_key"
+            "SELECT 'cv' k,id,SHA2(source_file,256) h FROM resumes WHERE source_file IS NOT NULL "
+            "UNION ALL SELECT 'avatar',id,SHA2(avatar,256) FROM users WHERE avatar IS NOT NULL "
+            "UNION ALL SELECT 'doc',id,SHA2(payload,256) FROM knowledge_documents ORDER BY k,id"
         ),
         "报告摘要": sql(
-            "SELECT id,SHA2(CAST(details AS CHAR),256) FROM analysis_reports ORDER BY id"
+            "SELECT report_id,SHA2(CAST(result_json AS CHAR),256) FROM agent_runs WHERE report_id IS NOT NULL ORDER BY report_id"
         ),
         "知识索引": sql("SELECT id,revision,index_key FROM knowledge_documents ORDER BY id"),
     }, config

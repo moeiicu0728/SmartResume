@@ -27,8 +27,11 @@ const retest = computed(() => ({ path: '/match', query: { resume: resume.value?.
   <div v-if="report" class="pile reveal report">
     <div class="spread actions">
       <RouterLink class="text-btn subtle" :to="retest"><ArrowLeft />返回岗位匹配</RouterLink>
+      <a v-if="report.job.bossKey" class="text-btn" :href="'https://www.zhipin.com/job_detail/'+report.job.bossKey+'.html'" target="_blank" rel="noopener noreferrer">核验原职位</a>
+      <RouterLink v-if="!mockMode" class="text-btn" :to="{path:'/tracking',query:{job:report.job.id,version:report.versionId}}">跟进此岗位</RouterLink>
       <span class="helper">{{ formatDate(report.createdAt) }} 生成</span>
     </div>
+    <p v-if="report.job.bossKey" class="notice">本次按公开摘要评分，未列出的要求不计分。请核对原职位后再决定是否投递。</p>
     <section class="job-head card padded spread">
       <div class="inline">
         <CompanyMark :job="report.job" />

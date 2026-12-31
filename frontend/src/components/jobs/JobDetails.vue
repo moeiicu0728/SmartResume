@@ -21,6 +21,7 @@ defineProps<{ job: Job }>()
       <span><BriefcaseBusiness />{{ monthsLabel(job.experienceMonths) }}</span>
       <span><GraduationCap />{{ job.degree }}</span>
     </div>
+    <a v-if="job.bossKey" class="text-btn" :href="'https://www.zhipin.com/job_detail/'+job.bossKey+'.html'" target="_blank" rel="noopener noreferrer">核验 BOSS 直聘原职位（公开摘要）</a>
     <h4>岗位描述</h4><p class="description">{{ job.description }}</p>
     <template v-if="job.skills.length">
       <h4>{{ job.private ? '识别到的关键词' : '技能要求' }}</h4>

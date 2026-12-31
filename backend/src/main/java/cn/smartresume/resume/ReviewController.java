@@ -63,11 +63,9 @@ public class ReviewController {
     @PostMapping("/resumes/{id}/parse")
     public Object parse(@PathVariable long id) {
         var file=b.one("""
-            SELECT f.format,p.payload FROM resume_files f JOIN private_files p
-            ON p.storage_key=f.storage_key AND p.user_id=f.user_id
-            JOIN resumes r ON r.id=f.resume_id AND r.user_id=f.user_id
-            WHERE f.resume_id=? AND f.user_id=? AND f.kind='SOURCE' AND r.status!='ARCHIVED'
-            """,id,uid());
+            SELECT source_format format,source_file payload FROM resumes
+            WHERE user_id=? AND id=? AND source_file IS NOT NULL AND status!='ARCHIVED'
+            """,uid(),id);
         return ok(ai.resume("parse",Map.of("format",file.get("format"),"file",file.get("payload"))));
     }
 
@@ -130,7 +128,7 @@ public class ReviewController {
             if(input.jobId!=null) {
                 var job=b.one("""
                     SELECT CAST(id AS CHAR) id,title,COALESCE(company,'') company,revision FROM jobs
-                    WHERE id=? AND revision=? AND status='PUBLISHED' AND (visibility='PUBLIC' OR owner_id=?) FOR SHARE
+                    WHERE id=? AND (demo_key IS NULL OR demo_key LIKE 'boss:%') AND revision=? AND status='PUBLISHED' AND (visibility='PUBLIC' OR owner_id=?) FOR SHARE
                     """,input.jobId,input.revision,uid());
                 data.set("job",(JsonNode)b.decode(b.encode(job)));
             }

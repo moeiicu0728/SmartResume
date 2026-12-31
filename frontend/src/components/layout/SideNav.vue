@@ -17,7 +17,7 @@ const active = computed(() => {
   if (route.path.startsWith('/resumes/')) return '/resumes'
   return route.path
 })
-const labels = computed(() => admin.value ? ['管理中心', 'AI 与配置'] : ['', '智能工具', '个人中心'])
+const labels = computed(() => admin.value ? ['管理中心', 'AI 与配置'] : ['', '求职', '个人中心'])
 </script>
 
 <template>

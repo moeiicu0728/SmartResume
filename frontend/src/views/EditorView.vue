@@ -208,6 +208,7 @@ onBeforeUnmount(() => {
         <UiButton v-if="resume.sourceFormat" @click="original">下载原件</UiButton>
         <UiButton v-if="!mockMode && !dirty && content.basics.name" @click="exportPdf" :busy="exporting">导出 PDF</UiButton>
         <UiButton :icon="Printer" title="使用浏览器打印或另存为 PDF" @click="print">打印预览</UiButton>
+        <RouterLink v-if="!mockMode && !dirty && content.basics.name" class="btn btn-soft" :to="{path:'/jobs',query:{resume:resume.id}}">找 BOSS 直聘岗位</RouterLink>
         <UiButton :icon="Save" variant="primary" :busy="pending" @click="save">保存版本</UiButton>
       </div>
     </div>

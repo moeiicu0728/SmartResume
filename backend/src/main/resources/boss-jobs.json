@@ -1,0 +1,129 @@
+[
+  {
+    "key": "25e1adf6b34909c30nx53d-_FlNZ",
+    "title": "Java 工程师（应届）",
+    "company": "乔安",
+    "city": "深圳",
+    "salary": "10-15K",
+    "description": "本科。参与物联网平台的微服务研发，涉及设备管理与消息分发。",
+    "skills": [
+      "Java",
+      "Dubbo"
+    ],
+    "degree": "本科"
+  },
+  {
+    "key": "d6fca5db4ed75a070nN90t-5FlJV",
+    "title": "应届生 Java 开发工程师",
+    "company": "亚信科技",
+    "city": "成都",
+    "salary": "面议",
+    "description": "本科。安全方向，参与核心系统研发与技术选型。",
+    "skills": [
+      "Java"
+    ],
+    "degree": "本科"
+  },
+  {
+    "key": "a92dfcafa1176a760nd-3tS0EFc~",
+    "title": "Python 实习生",
+    "company": "彗零信息",
+    "city": "上海",
+    "salary": "130-180元/天",
+    "description": "大专。涉及浏览器自动化、前后端框架与数据库。",
+    "skills": [
+      "Python",
+      "FastAPI",
+      "Vue"
+    ],
+    "degree": "大专"
+  },
+  {
+    "key": "1c848746aa23a59f0nR73N29ElVW",
+    "title": "后端实习生（Python）",
+    "company": "美高域科技开发",
+    "city": "上海",
+    "salary": "200-300元/天",
+    "description": "本科。参与大模型服务研发、AI 平台监控与微服务设计。",
+    "skills": [
+      "Python",
+      "大模型",
+      "微服务"
+    ],
+    "degree": "本科"
+  },
+  {
+    "key": "f4a2340be673b2271Xd-2dy1E1A~",
+    "title": "前端开发实习生",
+    "company": "京东集团",
+    "city": "北京",
+    "salary": "2-4K",
+    "description": "本科，计算机或软件工程相关专业。要求熟悉 JavaScript 和前端框架。",
+    "skills": [
+      "JavaScript"
+    ],
+    "degree": "本科"
+  },
+  {
+    "key": "bdb9e0017884d9100nx72dS5FVBV",
+    "title": "前端开发工程师",
+    "company": "BOSS直聘",
+    "city": "北京",
+    "salary": "23-30K·16薪",
+    "description": "本科，在校或应届。负责前端业务开发、交互体验和性能优化。",
+    "skills": [
+      "前端"
+    ],
+    "degree": "本科"
+  },
+  {
+    "key": "2e6a86a6446269f11HZ73dW6GFc~",
+    "title": "数据分析实习生",
+    "company": "京东云",
+    "city": "北京",
+    "salary": "150-200元/天",
+    "description": "本科。处理城市产业与销售数据，核查数据并制作图表。",
+    "skills": [
+      "数据分析"
+    ],
+    "degree": "本科"
+  },
+  {
+    "key": "630942c32144bced03N-2d64EFdS",
+    "title": "数据分析师",
+    "company": "京东科技集团",
+    "city": "北京",
+    "salary": "300-350元/天",
+    "description": "硕士，面向 2028 届。金融应用用户增长策略方向的数据科学实习。",
+    "skills": [
+      "数据分析",
+      "数据科学"
+    ],
+    "degree": "硕士"
+  },
+  {
+    "key": "d23c4290bf81d8f30nJ-09u9FVdZ",
+    "title": "软件测试实习生",
+    "company": "赛辰股份",
+    "city": "广州",
+    "salary": "150-160元/天",
+    "description": "本科。搭建测试环境、执行测试、分析缺陷并撰写报告。",
+    "skills": [
+      "软件测试"
+    ],
+    "degree": "本科"
+  },
+  {
+    "key": "317ab6a34d76dd400nx50tS9FVRT",
+    "title": "软件测试实习生",
+    "company": "优必选机器人",
+    "city": "深圳",
+    "salary": "160-210元/天",
+    "description": "本科。参与机器人产品和算法测试，覆盖接口、性能与稳定性。",
+    "skills": [
+      "软件测试",
+      "接口测试"
+    ],
+    "degree": "本科"
+  }
+]

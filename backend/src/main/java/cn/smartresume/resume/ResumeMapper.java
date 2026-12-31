@@ -9,8 +9,8 @@ public interface ResumeMapper {
     String SELECT="""
         SELECT CAST(r.id AS CHAR) id,title,status,revision,t.code templateId,
           DATE_FORMAT(r.updated_at,'%Y-%m-%dT%H:%i:%s.%fZ') updatedAt,
-          (SELECT format FROM resume_files WHERE resume_id=r.id AND user_id=r.user_id AND kind='SOURCE' LIMIT 1) sourceFormat
-        FROM resumes r JOIN resume_templates t ON t.id=r.template_id
+          r.source_format sourceFormat
+        FROM resumes r JOIN config_versions t ON t.id=r.template_id AND t.kind='TEMPLATE'
         WHERE r.user_id=#{owner} AND r.status!='ARCHIVED'
         """;
     String VERSIONS="""

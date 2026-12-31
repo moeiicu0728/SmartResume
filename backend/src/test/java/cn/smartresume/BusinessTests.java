@@ -17,7 +17,7 @@ import org.springframework.test.web.servlet.request.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
-@SpringBootTest
+@SpringBootTest(properties="catalog.bootstrap=false")
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named="SR_TEST_DB",matches="sr_it_[a-f0-9]{12}")
 class BusinessTests {
@@ -47,7 +47,7 @@ class BusinessTests {
                 VALUES(?,?,?,?,?,?,'CHAT','SUCCEEDED','{}','{"pdf":"JVBERi0=","keep":true}',UTC_TIMESTAMP(3)-INTERVAL ? HOUR)
                 """,user,chat,version,UUID.randomUUID().toString(),"0".repeat(64),UUID.randomUUID().toString(),hours);
             long run=db.queryForObject("SELECT MAX(id) FROM agent_runs WHERE user_id=?",Long.class,user);
-            db.update("INSERT INTO chat_messages(user_id,conversation_id,run_id,sender,body) VALUES(?,?,?,'ASSISTANT','导出完成')",user,chat,run);
+            db.update("UPDATE agent_runs SET answer='导出完成' WHERE user_id=? AND conversation_id=? AND id=?",user,chat,run);
             String path="/runs/"+run;
             call("GET",path+"/pdf",b,null,404);
             var row=call("GET",path,a,null,200);
@@ -112,7 +112,7 @@ class BusinessTests {
         var current=call("GET",path,admin,null,200);
         assertThat(current.get(0).get("active").asBoolean()).isTrue();
         call("PUT",path+"/"+current.get(1).get("id").asText()+"/activate",admin,Map.of("baseVersion",base+1),200);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM matching_policies WHERE active=1",Integer.class)).isOne();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM config_versions WHERE kind='POLICY' AND enabled=1",Integer.class)).isOne();
 
         String templates="/admin/templates";
         var original=call("GET",templates,admin,null,200);
@@ -162,7 +162,7 @@ class BusinessTests {
         assertThat(logs.toString()).doesNotContain("不应记录","测试样本","简洁中文");
         call("GET","/admin/ai-logs?resultCode=NONE",admin,null,400);
         call("DELETE",path+"/"+first+"/activation",admin,null,200);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM prompt_versions WHERE active=1",Integer.class)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM config_versions WHERE kind='PROMPT' AND enabled=1",Integer.class)).isZero();
     }
 
     @Test void reviewBoundary() throws Exception {
@@ -403,6 +403,14 @@ class BusinessTests {
         check(multipart("/api/v1/me/avatar").file(new MockMultipartFile("file","a.png",null,bytes.toByteArray())),a,200);
         call("GET","/me/avatar",b,null,404);
     }
+    @Test void legacyJobsAreHidden() throws Exception {
+        db.update("INSERT INTO jobs(demo_key,visibility,title,description,status) VALUES('sr-demo-old','PUBLIC','旧演示岗位','旧数据','PUBLISHED')");
+        var id=db.queryForObject("SELECT id FROM jobs WHERE demo_key='sr-demo-old'",Long.class);
+        assertThat(call("GET","/jobs?keyword=旧演示岗位",a,null,200).path("total").asInt()).isZero();
+        call("GET","/jobs/"+id,a,null,404);
+        call("PUT","/jobs/"+id+"/favorite",a,null,404);
+        call("PUT","/jobs/"+id+"/tracking",a,Map.of("stage","SAVED"),404);
+    }
     @Test void jobsAndDictionary() throws Exception {
         var skill=Map.of("canonicalName","Java","aliases",List.of("jdk"),"category","语言","enabled",true);
         call("POST","/admin/skills",admin,skill,200);
@@ -420,6 +428,22 @@ class BusinessTests {
         assertThat(call("GET","/jobs?scope=FAVORITE",b,null,200).path("total").asInt()).isZero();
         var own=call("POST","/jobs/private",a,job,200).get("id").asText();
         call("GET","/jobs/"+own,b,null,404);
+        String path="/jobs/"+own+"/tracking";
+        var record=Map.of("stage","CONTACTED","sourceUrl","https://www.zhipin.com/job_detail/abc-123~.html","note","等待回复");
+        call("PUT",path,b,record,404);
+        call("PUT",path,a,Map.of("stage","SAVED","sourceUrl","https://www.zhipin.com.evil.invalid/job_detail/a.html"),400);
+        call("PUT",path,a,record,200);
+        assertThat(call("GET","/tracking",b,null,200).isEmpty()).isTrue();
+        assertThat(call("GET","/tracking",a,null,200).get(0).path("note").asText()).isEqualTo("等待回复");
+        call("DELETE",path,b,null,200);
+        call("PUT",path,a,Map.of("stage","REPLIED"),200);
+        assertThat(call("GET","/tracking",a,null,200).get(0).path("stage").asText()).isEqualTo("REPLIED");
+        call("DELETE",path,a,null,200);
+        assertThat(call("GET","/tracking",a,null,200).isEmpty()).isTrue();
+        call("PUT","/jobs/"+id+"/tracking",a,record,200);
+        call("DELETE","/jobs/"+id+"/favorite",a,null,200);
+        assertThat(call("GET","/tracking",a,null,200).size()).isOne();
+        call("DELETE","/jobs/"+id+"/tracking",a,null,200);
         call("PATCH","/jobs/private/"+own,b,Map.of("revision",1,"title","修改","description","私人"),404);
         call("GET","/admin/jobs/"+own,admin,null,404);
         call("DELETE","/jobs/private/"+own+"?revision=1",b,null,404);
@@ -427,6 +451,6 @@ class BusinessTests {
         call("PUT","/admin/jobs/"+id+"/status",admin,Map.of("revision",3,"status","ARCHIVED"),200);
         call("GET","/jobs/"+id,a,null,404);
         call("GET","/jobs?size=101",a,null,400);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM admin_audit_logs WHERE target_type='JOB'",Integer.class)).isGreaterThanOrEqualTo(3);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM activity_logs WHERE kind='ADMIN' AND target_type='JOB'",Integer.class)).isGreaterThanOrEqualTo(3);
     }
 }

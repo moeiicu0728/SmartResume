@@ -57,6 +57,7 @@ export interface Resume {
   versions: ResumeVersion[]
 }
 export interface Job {
+  bossKey?: string
   revision?: number
   id: string
   title: string

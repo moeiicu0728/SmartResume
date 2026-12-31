@@ -57,19 +57,19 @@ public class MatchController {
         long id=Objects.requireNonNull(tx.execute(t->{
             var resume=b.one("SELECT title FROM resumes WHERE user_id=? AND id=? AND status!='ARCHIVED' FOR SHARE",uid(),input.resumeId);
             b.one("""
-                SELECT id FROM jobs WHERE id=? AND revision=? AND status='PUBLISHED'
+                SELECT id FROM jobs WHERE id=? AND (demo_key IS NULL OR demo_key LIKE 'boss:%') AND revision=? AND status='PUBLISHED'
                 AND (visibility='PUBLIC' OR owner_id=?) FOR SHARE
                 """,input.jobId,input.revision,uid());
             var saved=Map.of("versionId",String.valueOf(input.versionId),"resumeTitle",resume.get("title"),
                 "versionNo",version.get("no"),"policyVersion",policy.get("version"),"inputs",MatchContextSnapshot.of(args));
             long run=b.insert("""
-                INSERT INTO agent_runs(user_id,version_id,job_id,request_key,request_hash,trace_id,task_type,status,input_snapshot,finished_at)
-                VALUES(?,?,?,?,?,?,'MATCH','SUCCEEDED',?,UTC_TIMESTAMP(3))
-                """,uid(),input.versionId,input.jobId,UUID.randomUUID().toString(),hash,MDC.get("traceId"),b.encode(saved));
-            return b.insert("""
-                INSERT INTO analysis_reports(user_id,run_id,report_type,policy_id,job_snapshot,total_score,details)
-                VALUES(?,?,'MATCH',?,?,?,?)
-                """,uid(),run,policy.get("id"),b.encode(snapshot),score.decimalValue(),b.encode(result));
+                INSERT INTO agent_runs(user_id,version_id,job_id,request_key,request_hash,trace_id,task_type,status,input_snapshot,
+                    finished_at,job_snapshot,total_score,result_json)
+                VALUES(?,?,?,?,?,?,'MATCH','SUCCEEDED',?,UTC_TIMESTAMP(3),?,?,?)
+                """,uid(),input.versionId,input.jobId,UUID.randomUUID().toString(),hash,MDC.get("traceId"),
+                    b.encode(saved),b.encode(snapshot),score.decimalValue(),b.encode(result));
+            b.db.update("UPDATE agent_runs SET report_id=id WHERE id=? AND user_id=?",run,uid());
+            return run;
         }));
         return ok(Map.of("id",Long.toString(id),"result",result));
     }
@@ -85,25 +85,24 @@ public class MatchController {
     public ApiResponse<?> list(@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="20") int size) {
         require(page>=1 && page<=100000 && size>0 && size<=100);
         String from="""
-             FROM analysis_reports p JOIN agent_runs a ON a.id=p.run_id AND a.user_id=p.user_id
-             JOIN resume_versions v ON v.id=a.version_id AND v.user_id=p.user_id
-             JOIN resumes r ON r.id=v.resume_id AND r.user_id=p.user_id
-             WHERE p.user_id=? AND p.report_type='MATCH' AND r.status!='ARCHIVED'
+             FROM agent_runs a
+             JOIN resume_versions v ON v.id=a.version_id AND v.user_id=a.user_id
+             JOIN resumes r ON r.id=v.resume_id AND r.user_id=a.user_id
+             WHERE a.user_id=? AND a.task_type='MATCH' AND a.report_id IS NOT NULL AND r.status!='ARCHIVED'
             """;
         var items=b.db.queryForList("""
-            SELECT CAST(p.id AS CHAR) id,CAST(v.resume_id AS CHAR) resumeId,CAST(a.version_id AS CHAR) versionId,
-              a.input_snapshot->>'$.resumeTitle' resumeTitle,v.version_no versionNo,p.details,p.job_snapshot job,
-              DATE_FORMAT(p.created_at,'%Y-%m-%dT%H:%i:%s.%fZ') createdAt
-            """+from+" ORDER BY p.id DESC LIMIT ? OFFSET ?",uid(),size,(page-1)*size);
+            SELECT CAST(a.report_id AS CHAR) id,CAST(v.resume_id AS CHAR) resumeId,CAST(a.version_id AS CHAR) versionId,
+              a.input_snapshot->>'$.resumeTitle' resumeTitle,v.version_no versionNo,a.result_json details,a.job_snapshot job,
+              DATE_FORMAT(a.created_at,'%Y-%m-%dT%H:%i:%s.%fZ') createdAt
+            """+from+" ORDER BY a.report_id DESC LIMIT ? OFFSET ?",uid(),size,(page-1)*size);
         for(var row:items) for(String key:List.of("job","details")) row.put(key,b.decode(row.get(key)));
         return ok(Map.of("items",items,"total",b.db.queryForObject("SELECT COUNT(*) "+from,Long.class,uid()),"page",page,"size",size));
     }
 
     @DeleteMapping("/{id}") @Transactional
     public ApiResponse<?> remove(@PathVariable long id) {
-        var row=b.one("SELECT run_id FROM analysis_reports WHERE id=? AND user_id=? AND report_type='MATCH' FOR UPDATE",id,uid());
-        b.db.update("DELETE FROM analysis_reports WHERE id=? AND user_id=?",id,uid());
-        b.db.update("DELETE FROM agent_runs WHERE id=? AND user_id=? AND conversation_id IS NULL AND task_type='MATCH'",row.get("run_id"),uid());
+        if(b.db.update("DELETE FROM agent_runs WHERE report_id=? AND user_id=? AND conversation_id IS NULL AND task_type='MATCH'",id,uid())!=1)
+            throw missing();
         return ok(null);
     }
 }

@@ -5,16 +5,16 @@ Unicode true
 !define APP "智历 SmartResume"
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\SmartResumeDesktop"
 Name "${APP}"
-OutFile "..\..\.local\desk\SmartResume-1.1.0-Windows-x64-Setup.exe"
+OutFile "..\..\.local\desk\SmartResume-1.2.2-Windows-x64-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\SmartResume"
 RequestExecutionLevel user
 SetCompressor zlib
 Icon "..\..\.local\desk\mark.ico"
 UninstallIcon "..\..\.local\desk\mark.ico"
-BrandingText "SmartResume 1.1.0"
-VIProductVersion "1.1.0.0"
+BrandingText "SmartResume 1.2.2"
+VIProductVersion "1.2.2.0"
 VIAddVersionKey "ProductName" "SmartResume"
-VIAddVersionKey "FileVersion" "1.1.0"
+VIAddVersionKey "FileVersion" "1.2.2"
 VIAddVersionKey "FileDescription" "智历 Windows 桌面版安装程序"
 VIAddVersionKey "LegalCopyright" "SmartResume"
 !define MUI_ABORTWARNING
@@ -63,7 +63,7 @@ Section "SmartResume"
   CreateShortcut "$DESKTOP\智历 SmartResume.lnk" "$INSTDIR\SmartResume.exe"
   CreateShortcut "$SMPROGRAMS\智历 SmartResume.lnk" "$INSTDIR\SmartResume.exe"
   WriteRegStr HKCU "${REG}" "DisplayName" "${APP}"
-  WriteRegStr HKCU "${REG}" "DisplayVersion" "1.1.0"
+  WriteRegStr HKCU "${REG}" "DisplayVersion" "1.2.2"
   WriteRegStr HKCU "${REG}" "DisplayIcon" "$INSTDIR\SmartResume.exe"
   WriteRegStr HKCU "${REG}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   done:

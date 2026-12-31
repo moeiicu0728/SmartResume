@@ -28,7 +28,7 @@ public class AdminController {
         return ok(b.one("""
             SELECT (SELECT COUNT(*) FROM users) users,
                 (SELECT COUNT(*) FROM users WHERE status='ACTIVE') activeUsers,
-                (SELECT COUNT(*) FROM jobs WHERE visibility='PUBLIC' AND status='PUBLISHED') jobs,
+                (SELECT COUNT(*) FROM jobs WHERE (demo_key IS NULL OR demo_key LIKE 'boss:%') AND visibility='PUBLIC' AND status='PUBLISHED') jobs,
                 (SELECT COUNT(*) FROM resumes WHERE status!='ARCHIVED') resumes,
                 (SELECT COUNT(*) FROM skills WHERE enabled=1) skills
             """));
@@ -46,8 +46,8 @@ public class AdminController {
                SELECT DATE(created_at) d,COUNT(*) finished,SUM(status='SUCCEEDED') succeeded
                FROM agent_runs WHERE created_at>=? AND status IN ('SUCCEEDED','FAILED') GROUP BY d
             ), calls AS (
-               SELECT DATE(created_at) d,COUNT(*) amount,SUM(duration_ms) elapsed FROM ai_call_logs
-               WHERE created_at>=? GROUP BY d
+               SELECT DATE(created_at) d,COUNT(*) amount,SUM(duration_ms) elapsed FROM activity_logs
+               WHERE kind='AI' AND created_at>=? GROUP BY d
             )
             SELECT DATE_FORMAT(dates.d,'%Y-%m-%d') day,COALESCE(registrations,0) registrations,
                COALESCE(finished,0) finished,COALESCE(succeeded,0) succeeded,
@@ -89,8 +89,8 @@ public class AdminController {
     }
     @PostMapping("/skills") @Transactional
     public ApiResponse<?> create(@Valid @RequestBody Skill input) {
-        long id=b.insert("INSERT INTO skills(canonical_name,category,enabled) VALUES(?,?,?)",
-                input.canonicalName.strip(),input.category.strip(),input.enabled);
+        long id=b.insert("INSERT INTO skills(canonical_name,category,enabled,aliases) VALUES(?,?,?,JSON_ARRAY(?))",
+                input.canonicalName.strip(),input.category.strip(),input.enabled,normalize(input.canonicalName));
         return aliases(id,input);
     }
     @PatchMapping("/skills/{id}") @Transactional
@@ -98,14 +98,13 @@ public class AdminController {
         b.one("SELECT id FROM skills WHERE id=? FOR UPDATE",id);
         b.db.update("UPDATE skills SET canonical_name=?,category=?,enabled=? WHERE id=?",
                 input.canonicalName.strip(),input.category.strip(),input.enabled,id);
-        b.db.update("DELETE FROM skill_aliases WHERE skill_id=?",id);
         return aliases(id,input);
     }
     private ApiResponse<?> aliases(long id,Skill input) {
         var names=new LinkedHashSet<String>();
         names.add(normalize(input.canonicalName));
         input.aliases.forEach(a->names.add(normalize(a)));
-        for (var name:names) b.db.update("INSERT INTO skill_aliases VALUES(?,?)",name,id);
+        b.db.update("UPDATE skills SET aliases=? WHERE id=?",b.encode(names),id);
         b.audit("SAVE","SKILL",id);
         return ok(Map.of("id",Long.toString(id),"canonicalName",input.canonicalName,"category",input.category,
                 "aliases",names,"enabled",input.enabled));

@@ -14,8 +14,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class Uploads {
-    private final Business b;
-    public Uploads(Business b) { this.b=b; }
     public record Source(byte[] bytes,String format) {}
 
     private static Problem unsupported() {
@@ -25,11 +23,6 @@ public class Uploads {
         if (file.isEmpty()) throw Problem.invalid();
         if (file.getSize()>max) throw new Problem(413,"FILE_TOO_LARGE","文件超过大小限制");
         return file.getBytes();
-    }
-    public String store(byte[] bytes) {
-        String key=UUID.randomUUID().toString();
-        b.db.update("INSERT INTO private_files VALUES(?,?,?)",key,Business.uid(),bytes);
-        return key;
     }
     public byte[] avatar(MultipartFile file) {
         try (var stream=new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes(file,2<<20)))) {

@@ -12,7 +12,7 @@ import org.springframework.web.servlet.config.annotation.*;
 @Profile("desktop")
 public class DesktopWeb implements WebMvcConfigurer {
     private static final String[] PAGES={"/","/login","/register","/dashboard","/status","/settings",
-        "/admin/*","/resumes","/resumes/*/edit","/jobs","/diagnosis","/polish","/assistant",
+        "/admin/*","/resumes","/resumes/*/edit","/jobs","/tracking","/diagnosis","/polish","/assistant",
         "/match","/history","/reports/*","/workspace"};
 
     @Bean @Order(1)

@@ -13,6 +13,7 @@ const views = {
   '/polish': () => import('./views/PolishView.vue'),
   '/match': () => import('./views/MatchView.vue'),
   '/reports/:id': () => import('./views/ReportView.vue'),
+  '/tracking': () => import('./views/TrackingView.vue'),
   '/jobs': () => import('./views/JobsView.vue'),
   '/assistant': () => import('./views/AssistantView.vue'),
   '/history': () => import('./views/HistoryView.vue'),

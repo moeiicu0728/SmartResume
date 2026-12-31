@@ -26,7 +26,7 @@ public class SettingsController {
 
     // 使用始终存在的基线行作为低频全局配置发布锁，不跨 HTTP 调用。
     private void lock() {
-        b.one("SELECT version FROM schema_versions WHERE version=1 FOR UPDATE");
+        b.one("SELECT version FROM schema_versions WHERE version=5 FOR UPDATE");
     }
     record Model(@NotNull @PositiveOrZero Integer baseRevision,@NotNull Boolean enabled,
                  @Min(1) @Max(15) int timeoutSeconds,@Min(128) @Max(512) int maxTokens) {}
@@ -40,12 +40,12 @@ public class SettingsController {
         if(policies.config().revision()!=form.baseRevision) throw stale();
         var p=Map.of("timeoutSeconds",form.timeoutSeconds,"maxTokens",form.maxTokens,"revision",form.baseRevision+1);
         b.db.update("""
-            INSERT INTO model_configs(purpose,provider_ref,model_name,parameters,enabled)
-            VALUES ('CHAT','ENV','LLM_MODEL',?,?) AS incoming
-            ON DUPLICATE KEY UPDATE parameters=incoming.parameters,enabled=incoming.enabled
+            INSERT INTO config_versions(kind,code,name,payload,enabled)
+            VALUES ('MODEL','ENV:CHAT:LLM_MODEL','LLM_MODEL',?,?) AS incoming
+            ON DUPLICATE KEY UPDATE payload=incoming.payload,enabled=incoming.enabled
             """,b.encode(p),form.enabled);
         long id=b.db.queryForObject("""
-            SELECT id FROM model_configs WHERE purpose='CHAT' AND provider_ref='ENV' AND model_name='LLM_MODEL'
+            SELECT id FROM config_versions WHERE kind='MODEL' AND code='ENV:CHAT:LLM_MODEL'
             """,Long.class);
         b.audit("UPDATE","MODEL",id);
         return ok(policies.config());
@@ -58,18 +58,18 @@ public class SettingsController {
     @GetMapping("/prompts")
     public ApiResponse<?> prompts() {
         return ok(b.db.queryForList("""
-            SELECT CAST(id AS CHAR) id,scenario,version,body,active,
+            SELECT CAST(id AS CHAR) id,code scenario,version,payload->>'$.body' body,enabled active,
               DATE_FORMAT(created_at,'%Y-%m-%dT%H:%i:%s.%fZ') createdAt
-            FROM prompt_versions ORDER BY version DESC,id DESC
+            FROM config_versions WHERE kind='PROMPT' ORDER BY version DESC,id DESC
             """));
     }
     private void beforePrompt(String scenario,int base) {
         lock();
         var current=b.db.queryForObject("""
-            SELECT COALESCE(MAX(version),0) FROM prompt_versions WHERE scenario=? AND active=1
+            SELECT COALESCE(MAX(version),0) FROM config_versions WHERE kind='PROMPT' AND code=? AND enabled=1
             """,Integer.class,scenario);
         if(current!=base) throw stale();
-        b.db.update("UPDATE prompt_versions SET active=0 WHERE scenario=? AND active=1",scenario);
+        b.db.update("UPDATE config_versions SET enabled=0 WHERE kind='PROMPT' AND code=? AND enabled=1",scenario);
     }
     @PostMapping("/prompts") @Transactional
     public ApiResponse<?> prompt(@RequestBody @Valid Prompt p) {
@@ -79,24 +79,24 @@ public class SettingsController {
         if(remaining.matches("(?is).*(?:[{}<>$@]|https?://|sk-[A-Za-z0-9_-]{8,}|\\d{7,}).*"))
             throw new Problem(400,"BAD_PROMPT","仅支持纯文本及 {{scenario}}，请勿填写链接、个人信息或密钥");
         beforePrompt(p.scenario,p.baseVersion);
-        int next=b.db.queryForObject("SELECT COALESCE(MAX(version),0)+1 FROM prompt_versions WHERE scenario=?",Integer.class,p.scenario);
-        long id=b.insert("INSERT INTO prompt_versions(scenario,version,body,active) VALUES(?,?,?,1)",p.scenario,next,p.body.strip());
+        int next=b.db.queryForObject("SELECT COALESCE(MAX(version),0)+1 FROM config_versions WHERE kind='PROMPT' AND code=?",Integer.class,p.scenario);
+        long id=b.insert("INSERT INTO config_versions(kind,code,version,payload,enabled) VALUES('PROMPT',?,?,JSON_OBJECT('body',?),1)",p.scenario,next,p.body.strip());
         b.audit("PUBLISH","PROMPT",id);
         return ok(Map.of("id",Long.toString(id),"version",next));
     }
     @PutMapping("/prompts/{id}/activate") @Transactional
     public ApiResponse<?> activatePrompt(@PathVariable long id,@Valid @RequestBody Base form) {
         lock();
-        var row=b.one("SELECT scenario FROM prompt_versions WHERE id=?",id);
+        var row=b.one("SELECT code scenario FROM config_versions WHERE kind='PROMPT' AND id=?",id);
         beforePrompt(row.get("scenario").toString(),form.baseVersion);
-        b.db.update("UPDATE prompt_versions SET active=1 WHERE id=?",id);
+        b.db.update("UPDATE config_versions SET enabled=1 WHERE kind='PROMPT' AND id=?",id);
         b.audit("ACTIVATE","PROMPT",id);
         return ok(null);
     }
     @DeleteMapping("/prompts/{id}/activation") @Transactional
     public ApiResponse<?> resetPrompt(@PathVariable long id) {
         lock();
-        if(b.db.update("UPDATE prompt_versions SET active=0 WHERE id=? AND active=1",id)!=1) throw stale();
+        if(b.db.update("UPDATE config_versions SET enabled=0 WHERE kind='PROMPT' AND id=? AND enabled=1",id)!=1) throw stale();
         b.audit("RESET","PROMPT",id);
         return ok(null);
     }
@@ -109,8 +109,8 @@ public class SettingsController {
         require(page>=1 && page<=100000 && size>0 && size<=100 && (modelConfigId==null || modelConfigId>0));
         require(from==null || to==null || !from.isAfter(to));
         var filters=new StringBuilder("""
-             FROM ai_call_logs l LEFT JOIN model_configs m ON m.id=l.model_config_id
-             LEFT JOIN prompt_versions p ON p.id=l.prompt_id WHERE 1=1
+             FROM activity_logs l LEFT JOIN config_versions m ON m.id=l.model_config_id
+             LEFT JOIN config_versions p ON p.id=l.prompt_id WHERE l.kind='AI'
             """);
         var args=new ArrayList<Object>();
         if(from!=null) { filters.append(" AND l.created_at>=?"); args.add(from.atStartOfDay()); }
@@ -124,11 +124,11 @@ public class SettingsController {
         var total=b.db.queryForObject("SELECT COUNT(*) "+filters,Long.class,args.toArray());
         args.add(size); args.add((page-1)*size);
         var items=b.db.queryForList("""
-            SELECT CAST(l.id AS CHAR) id,l.operation,l.trace_id traceId,m.model_name model,p.version promptVersion,
+            SELECT CAST(l.id AS CHAR) id,l.operation,l.trace_id traceId,m.name model,p.version promptVersion,
               l.input_tokens inputTokens,l.output_tokens outputTokens,l.duration_ms durationMs,l.result_code resultCode,
               DATE_FORMAT(l.created_at,'%Y-%m-%dT%H:%i:%s.%fZ') createdAt
             """+filters+" ORDER BY l.id DESC LIMIT ? OFFSET ?",args.toArray());
         return ok(Map.of("total",total,"items",items,"page",page,"size",size,"models",
-            b.db.queryForList("SELECT CAST(id AS CHAR) id,model_name name FROM model_configs WHERE provider_ref='OBSERVED' ORDER BY id DESC")));
+            b.db.queryForList("SELECT CAST(id AS CHAR) id,name FROM config_versions WHERE kind='MODEL' AND code LIKE 'OBSERVED:%' ORDER BY id DESC")));
     }
 }
