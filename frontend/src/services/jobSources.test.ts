@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { blankContent } from '../utils/format'
 import { keyword, snapshots as fromJobs, shortlist, validTerm } from './jobSources'
 import { jobUrl } from './boss'
 import type { Job, ResumeContent } from '../types/platform'
@@ -24,4 +25,15 @@ it('搜索只取预览词，不拼接个人资料',()=>{
   expect(keyword({basics:{role:'a@b.com'},skills:['Python']} as ResumeContent)).toBe('Python')
   expect(validTerm('13800000000')).toBe(false)
   expect(validTerm('C++ 开发')).toBe(true)
+})
+it('同等技能优先意向城市，兼容官网带区和街道的地址',()=>{
+  const cv=blankContent()
+  cv.basics.role='Java'
+  cv.basics.city='杭州市'
+  const jobs=['杭州湾','杭州 · 滨江区 · 长河','杭州市•拱墅区',''].map(city=>({...snapshots[0]!,city}))
+  const result=shortlist(jobs,cv)
+  expect(result.map(x=>x.local)).toEqual([true,true,false,false])
+  expect(result[0]?.job.city).toBe('杭州 · 滨江区 · 长河')
+  cv.basics.city=''
+  expect(shortlist(jobs,cv).some(x=>x.local)).toBe(false)
 })
